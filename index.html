@@ -1,0 +1,776 @@
+<!DOCTYPE html>
+<html lang="es" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Crypto.com Fiscal ES · Analizador FIFO y Renta Web (IRPF)</title>
+  <meta
+    name="description"
+    content="Aplicación web 100% estática y privada para analizar extractos CSV de Crypto.com con criterio FIFO y obtener el resumen para Renta Web (AEAT - España)."
+  />
+
+  <!-- Tipografías: Inter (UI) + JetBrains Mono (cifras tabulares y hashes) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap"
+    rel="stylesheet"
+  />
+
+  <!-- Tailwind CSS vía CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+            mono: ['JetBrains Mono', 'ui-monospace', 'SFMono-Regular', 'monospace'],
+          },
+          colors: {
+            surface: {
+              950: '#060a13',
+              900: '#0b1220',
+              850: '#10192b',
+              800: '#162238',
+            },
+          },
+        },
+      },
+    };
+  </script>
+
+  <!-- PapaParse vía CDN (parseo CSV en memoria) -->
+  <script src="https://cdn.jsdelivr.net/npm/papaparse@5.4.1/papaparse.min.js"></script>
+
+  <!-- Chart.js vía CDN (visualizaciones) -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+
+  <style>
+    body {
+      background-color: #060a13;
+      color: #e2e8f0;
+      font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+    }
+    .num-tabular {
+      font-variant-numeric: tabular-nums;
+      font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+    }
+    /* Scrollbar sutil modo oscuro */
+    ::-webkit-scrollbar {
+      width: 8px;
+      height: 8px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #0b1220;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #1e293b;
+      border-radius: 4px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #334155;
+    }
+    .drop-zone-active {
+      border-color: #38bdf8 !important;
+      background-color: rgba(14, 165, 233, 0.08) !important;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col antialiased selection:bg-sky-500/30 selection:text-sky-200">
+  <!-- Barra superior fija -->
+  <header class="sticky top-0 z-30 border-b border-slate-800/80 bg-surface-950/90 backdrop-blur-md">
+    <div class="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
+      <div class="flex items-center gap-3 min-w-0">
+        <div class="w-9 h-9 rounded-lg bg-gradient-to-br from-sky-500 to-indigo-600 flex items-center justify-center shadow-lg shadow-sky-500/20 shrink-0">
+          <svg class="w-5 h-5 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+          </svg>
+        </div>
+        <div class="min-w-0">
+          <div class="flex items-center gap-2">
+            <h1 class="text-sm sm:text-base font-semibold tracking-tight text-white truncate">
+              Crypto.com Fiscal ES
+            </h1>
+            <span class="hidden md:inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-emerald-500/10 text-emerald-300 border border-emerald-500/25">
+              <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
+              100% Local · Solo en RAM
+            </span>
+          </div>
+          <p class="text-xs text-slate-400 truncate">
+            Motor FIFO y Guía de Casillas para Renta Web (AEAT - España)
+          </p>
+        </div>
+      </div>
+
+      <!-- Controles de sesión (visibles cuando hay datos cargados) -->
+      <div id="header-actions" class="hidden items-center gap-2 flex-wrap justify-end">
+        <span
+          id="session-saved-badge"
+          class="hidden items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium bg-sky-500/10 text-sky-300 border border-sky-500/30"
+          title="Has guardado esta sesión explícitamente en el almacenamiento local de tu navegador"
+        >
+          <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
+          </svg>
+          Sesión guardada
+        </span>
+
+        <label
+          for="csv-file-input-topbar"
+          class="cursor-pointer inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-sky-600/20 hover:bg-sky-600/30 text-sky-200 border border-sky-500/40 transition-colors"
+          title="Añade uno o más archivos CSV adicionales para combinarlos automáticamente (con deduplicación)"
+        >
+          <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
+          </svg>
+          <span>Añadir CSV(s)</span>
+          <input id="csv-file-input-topbar" type="file" accept=".csv,text/csv" multiple class="hidden" />
+        </label>
+
+        <button
+          id="btn-save-session"
+          type="button"
+          class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-indigo-600/20 hover:bg-indigo-600/35 text-indigo-200 border border-indigo-500/40 transition-colors"
+          title="Guarda el CSV en localStorage únicamente en este navegador"
+        >
+          <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M8 7H5a2 2 0 00-2 2v9a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-3m-1 4l-3 3m0 0l-3-3m3 3V4" />
+          </svg>
+          <span>Guardar sesión en este navegador</span>
+        </button>
+
+        <button
+          id="btn-clear-data"
+          type="button"
+          class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 border border-rose-500/35 transition-colors"
+          title="Vacía toda la memoria RAM y elimina cualquier sesión guardada localmente"
+        >
+          <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+          </svg>
+          <span>Limpiar datos</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Contenido principal -->
+  <main class="flex-1 max-w-[1440px] w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
+
+    <!-- =====================================================================
+         VISTA 1: PANTALLA DE CARGA CSV (LANDING)
+         ===================================================================== -->
+    <section id="upload-view" class="max-w-4xl mx-auto py-4 sm:py-10 space-y-8">
+      <div class="text-center space-y-3">
+        <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-medium bg-sky-500/10 text-sky-300 border border-sky-500/25">
+          <span>Sin servidor · Sin envío de datos · Código 100% client-side</span>
+        </div>
+        <h2 class="text-3xl sm:text-4xl font-bold tracking-tight text-white">
+          Calcula tu IRPF de Crypto.com con criterio FIFO
+        </h2>
+        <p class="text-slate-400 text-sm sm:text-base max-w-2xl mx-auto">
+          Sube el extracto CSV exportado desde la app de Crypto.com para obtener al instante el desglose por moneda, las plusvalías/minusvalías FIFO y el mapa exacto de casillas para <strong class="text-slate-200">Renta Web (AEAT - España)</strong>.
+        </p>
+      </div>
+
+      <!-- Zona Drag & Drop -->
+      <div
+        id="drop-zone"
+        class="relative rounded-2xl border-2 border-dashed border-slate-700 bg-surface-900/80 hover:border-slate-500 transition-all p-8 sm:p-12 text-center cursor-pointer"
+      >
+        <input
+          id="csv-file-input"
+          type="file"
+          accept=".csv,text/csv"
+          multiple
+          class="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
+        />
+        <div class="flex flex-col items-center gap-4 pointer-events-none">
+          <div class="w-14 h-14 rounded-2xl bg-sky-500/10 border border-sky-500/25 flex items-center justify-center text-sky-400">
+            <svg class="w-7 h-7" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" />
+            </svg>
+          </div>
+          <div class="space-y-1">
+            <p class="text-base sm:text-lg font-medium text-white">
+              Arrastra uno o varios archivos <span class="text-sky-400 font-mono text-sm">.csv</span> de Crypto.com aquí
+            </p>
+            <p class="text-xs sm:text-sm text-slate-400">
+              Puedes seleccionar varios años a la vez (p. ej. 2024 + 2025 + 2026) · Los duplicados por solapamiento se eliminan automáticamente
+            </p>
+          </div>
+          <div class="flex flex-wrap items-center justify-center gap-2 text-[11px] text-slate-500 font-mono">
+            <span class="px-2 py-0.5 rounded bg-slate-800/80 border border-slate-700/60">Timestamp (UTC)</span>
+            <span class="px-2 py-0.5 rounded bg-slate-800/80 border border-slate-700/60">Currency</span>
+            <span class="px-2 py-0.5 rounded bg-slate-800/80 border border-slate-700/60">Amount</span>
+            <span class="px-2 py-0.5 rounded bg-slate-800/80 border border-slate-700/60">Native Amount</span>
+            <span class="px-2 py-0.5 rounded bg-slate-800/80 border border-slate-700/60">Transaction Kind</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Botón de datos de prueba -->
+      <div class="flex flex-col sm:flex-row items-center justify-center gap-3">
+        <button
+          id="btn-load-demo"
+          type="button"
+          class="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-medium bg-slate-800 hover:bg-slate-700 text-slate-100 border border-slate-700 transition-colors"
+        >
+          <svg class="w-4 h-4 text-sky-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z" />
+            <path stroke-linecap="round" stroke-linejoin="round" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+          </svg>
+          Probar con extracto CSV de ejemplo (2024–2026)
+        </button>
+      </div>
+
+      <!-- Garantías clave -->
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-4 pt-2">
+        <div class="rounded-xl bg-surface-900 border border-slate-800 p-5 space-y-2">
+          <div class="text-emerald-400 text-xs font-semibold uppercase tracking-wider">Privacidad Estricta</div>
+          <h3 class="text-sm font-semibold text-white">Cero servidores, cero persistencia</h3>
+          <p class="text-xs text-slate-400 leading-relaxed">
+            Tus finanzas nunca salen de tu navegador. No se utiliza <code class="text-slate-300">localStorage</code> ni <code class="text-slate-300">sessionStorage</code> salvo que pulses explícitamente «Guardar sesión».
+          </p>
+        </div>
+        <div class="rounded-xl bg-surface-900 border border-slate-800 p-5 space-y-2">
+          <div class="text-sky-400 text-xs font-semibold uppercase tracking-wider">Motor FIFO Fiscal</div>
+          <h3 class="text-sm font-semibold text-white">Permutas, Staking y Cashback</h3>
+          <p class="text-xs text-slate-400 leading-relaxed">
+            Las permutas generan venta FIFO + nueva adquisición. Los intereses y recompensas fijan su valor de recepción como coste FIFO para evitar doble imposición.
+          </p>
+        </div>
+        <div class="rounded-xl bg-surface-900 border border-slate-800 p-5 space-y-2">
+          <div class="text-indigo-400 text-xs font-semibold uppercase tracking-wider">Renta Web (AEAT)</div>
+          <h3 class="text-sm font-semibold text-white">Casillas 1800–1806, 0033 y 0304</h3>
+          <p class="text-xs text-slate-400 leading-relaxed">
+            Diferencia visualmente Base del Ahorro frente a Base General y exporta un informe justificativo operación por operación en CSV o TXT.
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <!-- =====================================================================
+         VISTA 2: DASHBOARD PRINCIPAL (TRAS CARGAR CSV)
+         ===================================================================== -->
+    <div id="dashboard-view" class="hidden space-y-6">
+
+      <!-- Barra de contexto: Selector de Año Fiscal + Opciones -->
+      <section class="rounded-2xl bg-surface-900 border border-slate-800 p-4 sm:p-5 space-y-3.5">
+        <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+          <div class="flex flex-wrap items-center gap-3">
+            <div>
+              <span class="block text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                Año Fiscal (IRPF)
+              </span>
+              <div class="flex items-center gap-2 mt-1">
+                <div id="fiscal-year-pills" class="flex flex-wrap items-center gap-1.5"></div>
+                <select
+                  id="fiscal-year-select"
+                  aria-label="Seleccionar año fiscal"
+                  class="bg-surface-800 border border-slate-700 text-white text-sm font-semibold rounded-lg px-2.5 py-1.5 focus:outline-none focus:ring-2 focus:ring-sky-500"
+                ></select>
+              </div>
+            </div>
+            <div class="h-8 w-px bg-slate-800 hidden sm:block mx-1"></div>
+            <div class="text-xs text-slate-400 space-y-0.5">
+              <div id="loaded-summary-meta" class="text-slate-300 font-medium">—</div>
+              <div class="text-[11px] text-slate-500">
+                Puedes arrastrar más archivos CSV en cualquier momento o usar «Añadir CSV(s)» para combinar varios ejercicios.
+              </div>
+            </div>
+          </div>
+
+          <!-- Opción de valoración para depósitos externos -->
+          <div class="flex flex-wrap items-center gap-3">
+            <div class="flex items-center gap-2 bg-surface-850 border border-slate-800 rounded-lg px-3 py-2">
+              <label for="deposit-cost-mode" class="text-xs text-slate-400 whitespace-nowrap">
+                Coste depósitos externos:
+              </label>
+              <select
+                id="deposit-cost-mode"
+                class="bg-transparent text-xs font-medium text-sky-300 focus:outline-none cursor-pointer"
+              >
+                <option value="zero" class="bg-slate-900 text-slate-100">0,00 € (Conservador AEAT)</option>
+                <option value="native" class="bg-slate-900 text-slate-100">Valor en depósito (Estimado)</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <!-- Lista de archivos CSV cargados en memoria (con botón de eliminar individual) -->
+        <div class="pt-3 border-t border-slate-800/80 flex flex-wrap items-center gap-2">
+          <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-500 mr-1">
+            CSV cargados:
+          </span>
+          <div id="loaded-files-list" class="flex flex-wrap items-center gap-2"></div>
+        </div>
+      </section>
+
+      <!-- Contenedor dinámico de avisos (Transaction Kind desconocidos, lotes faltantes, moneda no EUR, etc.) -->
+      <section id="alerts-container" class="space-y-3 hidden"></section>
+
+      <!-- ===================================================================
+           TARJETAS KPI SUPERIORES
+           =================================================================== -->
+      <section class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+        <div class="rounded-2xl bg-surface-900 border border-slate-800 p-5">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-medium text-slate-400">Total invertido (Fiat)</span>
+            <span class="px-2 py-0.5 rounded text-[10px] font-semibold bg-sky-500/10 text-sky-300 border border-sky-500/20">
+              Compras
+            </span>
+          </div>
+          <div id="kpi-fiat-invested" class="mt-2.5 text-2xl font-bold text-white num-tabular">0,00 €</div>
+          <p id="kpi-fiat-invested-sub" class="mt-1 text-xs text-slate-400 num-tabular">—</p>
+        </div>
+
+        <div class="rounded-2xl bg-surface-900 border border-slate-800 p-5">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-medium text-slate-400">Valor de adquisición cartera</span>
+            <span class="px-2 py-0.5 rounded text-[10px] font-semibold bg-slate-700/60 text-slate-300 border border-slate-600/50">
+              Coste FIFO
+            </span>
+          </div>
+          <div id="kpi-portfolio-cost" class="mt-2.5 text-2xl font-bold text-white num-tabular">0,00 €</div>
+          <p id="kpi-portfolio-cost-sub" class="mt-1 text-xs text-slate-400 num-tabular">—</p>
+        </div>
+
+        <div class="rounded-2xl bg-surface-900 border border-slate-800 p-5">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-medium text-slate-400">Plusvalías / Minusvalías (<span class="js-year-label">—</span>)</span>
+            <span class="px-2 py-0.5 rounded text-[10px] font-semibold bg-indigo-500/15 text-indigo-300 border border-indigo-500/30">
+              Base del Ahorro
+            </span>
+          </div>
+          <div id="kpi-net-gain-loss" class="mt-2.5 text-2xl font-bold num-tabular">0,00 €</div>
+          <p id="kpi-net-gain-loss-sub" class="mt-1 text-xs text-slate-400 num-tabular">—</p>
+        </div>
+
+        <div class="rounded-2xl bg-surface-900 border border-slate-800 p-5">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-medium text-slate-400">Rendimientos / Recompensas (<span class="js-year-label">—</span>)</span>
+            <span class="px-2 py-0.5 rounded text-[10px] font-semibold bg-amber-500/15 text-amber-300 border border-amber-500/30">
+              0033 + 0304
+            </span>
+          </div>
+          <div id="kpi-total-rewards" class="mt-2.5 text-2xl font-bold text-emerald-400 num-tabular">0,00 €</div>
+          <p id="kpi-total-rewards-sub" class="mt-1 text-xs text-slate-400 num-tabular">—</p>
+        </div>
+      </section>
+
+      <!-- ===================================================================
+           SECCIÓN A.1: TABLA DE RESUMEN DESGLOSADO POR MONEDA (PRIMER PLANO)
+           =================================================================== -->
+      <section class="rounded-2xl bg-surface-900 border border-slate-800 overflow-hidden">
+        <div class="p-5 border-b border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <div class="flex items-center gap-2">
+              <h2 class="text-base sm:text-lg font-semibold text-white">
+                Resumen Desglosado por Moneda · Ejercicio <span class="js-year-label text-sky-400">—</span>
+              </h2>
+            </div>
+            <p class="text-xs text-slate-400 mt-0.5">
+              Saldos de cartera, compras/permutas, transmisiones FIFO, plusvalías/minusvalías y rendimientos valorados en EUR en la fecha de recepción.
+            </p>
+          </div>
+          <span class="text-[11px] font-mono text-slate-400 bg-surface-850 border border-slate-800 px-2.5 py-1 rounded-md self-start sm:self-auto">
+            Criterio FIFO · Hasta 8 decimales
+          </span>
+        </div>
+
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse">
+            <thead>
+              <tr class="border-b border-slate-800 bg-surface-850/70 text-[11px] uppercase tracking-wider text-slate-400">
+                <th class="py-3 px-4 font-semibold">Activo</th>
+                <th class="py-3 px-4 font-semibold text-right">Saldo Inicial</th>
+                <th class="py-3 px-4 font-semibold text-right">Saldo Final</th>
+                <th class="py-3 px-4 font-semibold text-right">Comprado / Adq.</th>
+                <th class="py-3 px-4 font-semibold text-right">Vendido / Permutado</th>
+                <th class="py-3 px-4 font-semibold text-right">Coste FIFO Imputado</th>
+                <th class="py-3 px-4 font-semibold text-right">Resultado Neto (EUR)</th>
+                <th class="py-3 px-4 font-semibold text-right">Rendimientos (EUR)</th>
+              </tr>
+            </thead>
+            <tbody id="currency-summary-tbody" class="divide-y divide-slate-800/70 text-sm"></tbody>
+            <tfoot id="currency-summary-tfoot" class="border-t-2 border-slate-700 bg-surface-850/90 text-sm font-semibold"></tfoot>
+          </table>
+        </div>
+      </section>
+
+      <!-- ===================================================================
+           SECCIÓN A.2: GUÍA PARA EL BORRADOR DE RENTA WEB (AEAT - ESPAÑA)
+           =================================================================== -->
+      <section class="rounded-2xl bg-surface-900 border border-slate-800 overflow-hidden">
+        <div class="p-5 border-b border-slate-800 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+          <div class="space-y-1">
+            <div class="flex flex-wrap items-center gap-2">
+              <span class="inline-flex items-center px-2.5 py-0.5 rounded-md text-xs font-semibold bg-sky-500/15 text-sky-300 border border-sky-500/30">
+                AEAT · IRPF España
+              </span>
+              <h2 class="text-base sm:text-lg font-semibold text-white">
+                Guía para el Borrador de Renta Web · Ejercicio <span class="js-year-label text-sky-400">—</span>
+              </h2>
+            </div>
+            <p class="text-xs text-slate-400">
+              Importes exactos agrupados por base imponible y casilla listos para trasladar a Renta Web.
+            </p>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2">
+            <button
+              id="btn-copy-renta"
+              type="button"
+              class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-semibold bg-sky-600 hover:bg-sky-500 text-white shadow-sm shadow-sky-600/20 transition-colors"
+            >
+              <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M8 5H6a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2v-1M8 5a2 2 0 002 2h2a2 2 0 002-2M8 5a2 2 0 012-2h2a2 2 0 012 2m0 0h2a2 2 0 012 2v3m2 4H10m0 0l3-3m-3 3l3 3" />
+              </svg>
+              Copiar importes para Renta Web
+            </button>
+            <button
+              id="btn-export-csv"
+              type="button"
+              class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-medium bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition-colors"
+            >
+              <svg class="w-4 h-4 text-emerald-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+              </svg>
+              Informe Detallado (.CSV)
+            </button>
+            <button
+              id="btn-export-txt"
+              type="button"
+              class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-medium bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition-colors"
+            >
+              <svg class="w-4 h-4 text-sky-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+              </svg>
+              Informe Detallado (.TXT)
+            </button>
+          </div>
+        </div>
+
+        <div class="p-5 space-y-5">
+          <!-- Advertencia AEAT -->
+          <div class="rounded-xl bg-amber-500/10 border border-amber-500/25 p-3.5 flex items-start gap-3">
+            <svg class="w-5 h-5 text-amber-400 shrink-0 mt-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+            </svg>
+            <p class="text-xs text-amber-200/90 leading-relaxed">
+              <strong class="text-amber-200">Aviso fiscal:</strong> Verifica siempre la numeración exacta de las casillas en la campaña vigente de Renta Web de la AEAT. Recuerda además que en España el método FIFO aplica de forma <strong>global para cada moneda</strong> entre todos tus exchanges y wallets (no solo Crypto.com). Este resumen es orientativo y no sustituye asesoramiento fiscal profesional.
+            </p>
+          </div>
+
+          <!-- Apartado 1: Transmisiones (Casillas 1800 / 1804 / 1806) - Base del Ahorro -->
+          <div class="rounded-xl bg-surface-850 border border-indigo-500/25 overflow-hidden">
+            <div class="px-4 py-3.5 border-b border-slate-800 flex flex-wrap items-center justify-between gap-2 bg-indigo-500/5">
+              <div class="flex flex-wrap items-center gap-2">
+                <span class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-indigo-500/20 text-indigo-300 border border-indigo-500/40">
+                  Base del Ahorro
+                </span>
+                <h3 class="text-sm font-semibold text-white">
+                  Ganancias y Pérdidas Patrimoniales derivadas de transmisiones de monedas virtuales
+                </h3>
+              </div>
+              <div class="flex items-center gap-1.5 text-[11px] font-mono">
+                <span class="px-2 py-0.5 rounded bg-slate-800 text-indigo-300 border border-slate-700">Casilla 1800</span>
+                <span class="px-2 py-0.5 rounded bg-slate-800 text-indigo-300 border border-slate-700">Casilla 1804</span>
+                <span class="px-2 py-0.5 rounded bg-slate-800 text-indigo-300 border border-slate-700">Casilla 1806</span>
+              </div>
+            </div>
+
+            <div class="overflow-x-auto">
+              <table class="w-full text-left border-collapse">
+                <thead>
+                  <tr class="border-b border-slate-800 text-[11px] uppercase tracking-wider text-slate-400">
+                    <th class="py-2.5 px-4 font-semibold">Casilla 1800 · Moneda Virtual</th>
+                    <th class="py-2.5 px-4 font-semibold text-right">Operaciones / Unidades</th>
+                    <th class="py-2.5 px-4 font-semibold text-right">Casilla 1804 · Valor Transmisión</th>
+                    <th class="py-2.5 px-4 font-semibold text-right">Casilla 1806 · Valor Adquisición (FIFO)</th>
+                    <th class="py-2.5 px-4 font-semibold text-right">Ganancia / Pérdida Neta</th>
+                  </tr>
+                </thead>
+                <tbody id="renta-disposals-tbody" class="divide-y divide-slate-800/70 text-sm"></tbody>
+                <tfoot id="renta-disposals-tfoot" class="border-t border-slate-700 bg-slate-900/70 text-sm font-semibold"></tfoot>
+              </table>
+            </div>
+          </div>
+
+          <!-- Apartados 2 y 3 en paralelo: Casilla 0033 (Base del Ahorro) vs Casilla 0304 (Base General) -->
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+            <!-- Apartado 2: Casilla 0033 -->
+            <div class="rounded-xl bg-surface-850 border border-indigo-500/25 flex flex-col">
+              <div class="px-4 py-3.5 border-b border-slate-800 flex items-center justify-between gap-2 bg-indigo-500/5">
+                <div class="flex items-center gap-2 flex-wrap">
+                  <span class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-indigo-500/20 text-indigo-300 border border-indigo-500/40">
+                    Base del Ahorro
+                  </span>
+                  <span class="px-2 py-0.5 rounded text-[11px] font-mono font-semibold bg-slate-800 text-indigo-300 border border-slate-700">
+                    Casilla 0033
+                  </span>
+                </div>
+                <span class="text-[11px] text-slate-400">Capital Mobiliario</span>
+              </div>
+              <div class="p-4 flex-1 flex flex-col justify-between gap-4">
+                <div>
+                  <h3 class="text-sm font-semibold text-white">
+                    Rendimientos del Capital Mobiliario (Staking / Crypto Earn)
+                  </h3>
+                  <p class="text-xs text-slate-400 mt-1 leading-relaxed">
+                    Intereses recibidos (<code class="text-slate-300">crypto_earn_interest_paid</code>, <code class="text-slate-300">mco_stake_reward</code>, etc.). Este importe ya ha quedado registrado como <strong class="text-slate-200">coste de adquisición FIFO</strong> de las nuevas unidades en la fecha de cobro.
+                  </p>
+                  <div class="mt-4 p-3.5 rounded-lg bg-surface-900 border border-slate-800 flex items-baseline justify-between">
+                    <span class="text-xs text-slate-400">Importe total Casilla 0033</span>
+                    <span id="renta-0033-total" class="text-xl font-bold text-indigo-300 num-tabular">0,00 €</span>
+                  </div>
+                </div>
+                <div id="renta-0033-list" class="space-y-1.5 text-xs"></div>
+              </div>
+            </div>
+
+            <!-- Apartado 3: Casilla 0304 -->
+            <div class="rounded-xl bg-surface-850 border border-amber-500/25 flex flex-col">
+              <div class="px-4 py-3.5 border-b border-slate-800 flex items-center justify-between gap-2 bg-amber-500/5">
+                <div class="flex items-center gap-2 flex-wrap">
+                  <span class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-amber-500/20 text-amber-300 border border-amber-500/40">
+                    Base General
+                  </span>
+                  <span class="px-2 py-0.5 rounded text-[11px] font-mono font-semibold bg-slate-800 text-amber-300 border border-slate-700">
+                    Casilla 0304
+                  </span>
+                </div>
+                <span class="text-[11px] text-slate-400">No derivadas de transmisión</span>
+              </div>
+              <div class="p-4 flex-1 flex flex-col justify-between gap-4">
+                <div>
+                  <h3 class="text-sm font-semibold text-white">
+                    Ganancias Patrimoniales sin transmisión (Cashback / Referidos / Airdrops)
+                  </h3>
+                  <p class="text-xs text-slate-400 mt-1 leading-relaxed">
+                    Recompensas promocionales (<code class="text-slate-300">referral_card_cashback</code>, <code class="text-slate-300">reimbursement</code>, bonos). Se integran en la Base General y fijan igualmente el <strong class="text-slate-200">coste FIFO</strong> para futuras ventas.
+                  </p>
+                  <div class="mt-4 p-3.5 rounded-lg bg-surface-900 border border-slate-800 flex items-baseline justify-between">
+                    <span class="text-xs text-slate-400">Importe total Casilla 0304</span>
+                    <span id="renta-0304-total" class="text-xl font-bold text-amber-300 num-tabular">0,00 €</span>
+                  </div>
+                </div>
+                <div id="renta-0304-list" class="space-y-1.5 text-xs"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===================================================================
+           SECCIÓN C.1: GRÁFICO MENSUAL (COMPRAS VS RECOMPENSAS EN EUR)
+           =================================================================== -->
+      <section class="rounded-2xl bg-surface-900 border border-slate-800 p-5">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
+          <div>
+            <h2 class="text-base font-semibold text-white">
+              Evolución Mensual: Compras (Fiat) vs Recompensas y Rendimientos · <span class="js-year-label text-sky-400">—</span>
+            </h2>
+            <p class="text-xs text-slate-400">
+              Importes mensuales en moneda nativa (EUR) diferenciando inversión fiat frente a intereses (0033) y recompensas (0304).
+            </p>
+          </div>
+        </div>
+        <div class="relative h-72 w-full">
+          <canvas id="monthly-chart-canvas"></canvas>
+        </div>
+      </section>
+
+      <!-- ===================================================================
+           SECCIÓN C.2: TABLA DE HISTORIAL DE OPERACIONES FILTRABLE
+           =================================================================== -->
+      <section id="history-section" class="rounded-2xl bg-surface-900 border border-slate-800 overflow-hidden">
+        <div class="p-5 border-b border-slate-800 space-y-4">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div>
+              <h2 class="text-base sm:text-lg font-semibold text-white">
+                Historial Completo de Operaciones
+              </h2>
+              <p class="text-xs text-slate-400">
+                Filtra por ejercicio, moneda, categoría o casilla fiscal e inspecciona el desglose de lotes FIFO de cada transmisión.
+              </p>
+            </div>
+            <span id="history-count-label" class="text-xs font-mono text-slate-400">—</span>
+          </div>
+
+          <!-- Filtros -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-2.5">
+            <select
+              id="filter-year"
+              class="bg-surface-850 border border-slate-700/80 text-slate-200 text-xs rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-sky-500"
+            ></select>
+
+            <select
+              id="filter-currency"
+              class="bg-surface-850 border border-slate-700/80 text-slate-200 text-xs rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-sky-500"
+            ></select>
+
+            <select
+              id="filter-category"
+              class="bg-surface-850 border border-slate-700/80 text-slate-200 text-xs rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-sky-500"
+            >
+              <option value="ALL">Todos los tipos</option>
+              <option value="BUY">Compra (Fiat)</option>
+              <option value="EXCHANGE">Permuta (Crypto)</option>
+              <option value="SELL">Venta / Gasto</option>
+              <option value="EARN_INTEREST">Staking / Earn (0033)</option>
+              <option value="REWARD_GENERAL">Cashback / Recompensa (0304)</option>
+              <option value="REWARD_REVERT">Devolución Cashback</option>
+              <option value="DEPOSIT">Depósito externo</option>
+              <option value="WITHDRAWAL">Retirada externa</option>
+              <option value="INTERNAL">Interno / Fiat</option>
+              <option value="UNKNOWN">Otros (Desconocido)</option>
+            </select>
+
+            <select
+              id="filter-taxbox"
+              class="bg-surface-850 border border-slate-700/80 text-slate-200 text-xs rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-sky-500"
+            >
+              <option value="ALL">Todas las casillas</option>
+              <option value="BOX_1800">Casilla 1800 / 1804 / 1806</option>
+              <option value="BOX_0033">Casilla 0033 (Base Ahorro)</option>
+              <option value="BOX_0304">Casilla 0304 (Base General)</option>
+              <option value="NONE">Sin imputación directa</option>
+              <option value="UNKNOWN">Revisar (Otros)</option>
+            </select>
+
+            <div class="relative lg:col-span-2 flex gap-2">
+              <input
+                id="filter-search"
+                type="search"
+                placeholder="Buscar descripción, moneda, kind o hash..."
+                class="w-full bg-surface-850 border border-slate-700/80 text-slate-200 placeholder-slate-500 text-xs rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-sky-500"
+              />
+              <button
+                id="btn-reset-filters"
+                type="button"
+                class="px-3 py-2 rounded-lg text-xs font-medium bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 whitespace-nowrap transition-colors"
+                title="Restablecer filtros"
+              >
+                Reset
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse">
+            <thead>
+              <tr class="border-b border-slate-800 bg-surface-850/70 text-[11px] uppercase tracking-wider text-slate-400">
+                <th class="py-3 px-4 font-semibold">Fecha (UTC)</th>
+                <th class="py-3 px-4 font-semibold">Tipo / Kind</th>
+                <th class="py-3 px-4 font-semibold">Movimiento</th>
+                <th class="py-3 px-4 font-semibold text-right">Valor (EUR)</th>
+                <th class="py-3 px-4 font-semibold">Casilla / Base</th>
+                <th class="py-3 px-4 font-semibold text-right">Resultado FIFO</th>
+                <th class="py-3 px-4 font-semibold text-right">Detalle</th>
+              </tr>
+            </thead>
+            <tbody id="history-tbody" class="divide-y divide-slate-800/70 text-xs sm:text-sm"></tbody>
+          </table>
+        </div>
+
+        <!-- Paginación -->
+        <div id="history-pagination" class="p-4 border-t border-slate-800 flex items-center justify-between text-xs text-slate-400">
+          <span id="pagination-info">—</span>
+          <div class="flex items-center gap-2">
+            <button
+              id="btn-prev-page"
+              type="button"
+              class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 disabled:opacity-40 disabled:cursor-not-allowed text-slate-200 border border-slate-700 transition-colors"
+            >
+              Anterior
+            </button>
+            <button
+              id="btn-next-page"
+              type="button"
+              class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 disabled:opacity-40 disabled:cursor-not-allowed text-slate-200 border border-slate-700 transition-colors"
+            >
+              Siguiente
+            </button>
+          </div>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <!-- Pie de página -->
+  <footer class="border-t border-slate-800/80 py-5 mt-8">
+    <div class="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-500">
+      <p>
+        Crypto.com Fiscal ES · Aplicación 100% estática client-side para GitHub Pages. Sin backend ni rastreo.
+      </p>
+      <p>
+        Herramienta informativa orientativa — verifica siempre tus datos con la AEAT o un asesor fiscal.
+      </p>
+    </div>
+  </footer>
+
+  <!-- Modal de detalle FIFO de una operación -->
+  <div
+    id="fifo-modal"
+    class="fixed inset-0 z-50 hidden items-center justify-center bg-black/75 backdrop-blur-sm p-4"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="fifo-modal-title"
+  >
+    <div class="w-full max-w-2xl rounded-2xl bg-surface-900 border border-slate-700 shadow-2xl overflow-hidden max-h-[90vh] flex flex-col">
+      <div class="px-5 py-4 border-b border-slate-800 flex items-center justify-between">
+        <div>
+          <h3 id="fifo-modal-title" class="text-base font-semibold text-white">Detalle Fiscal y Lotes FIFO</h3>
+          <p id="fifo-modal-subtitle" class="text-xs text-slate-400 mt-0.5">—</p>
+        </div>
+        <button
+          id="btn-close-modal"
+          type="button"
+          class="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"
+          aria-label="Cerrar"
+        >
+          <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+      <div id="fifo-modal-body" class="p-5 overflow-y-auto space-y-4 text-sm"></div>
+    </div>
+  </div>
+
+  <!-- Overlay de arrastrar y soltar archivos adicionales en el dashboard -->
+  <div
+    id="global-drop-overlay"
+    class="fixed inset-0 z-40 hidden items-center justify-center bg-surface-950/85 backdrop-blur-sm border-4 border-dashed border-sky-500 m-4 rounded-2xl pointer-events-none"
+  >
+    <div class="text-center space-y-2 p-6">
+      <div class="w-14 h-14 mx-auto rounded-2xl bg-sky-500/20 border border-sky-400/40 flex items-center justify-center text-sky-300">
+        <svg class="w-7 h-7" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
+        </svg>
+      </div>
+      <p class="text-lg font-semibold text-white">Suelta tus archivos CSV aquí para añadirlos</p>
+      <p class="text-xs text-slate-300">Se combinarán con los datos actuales eliminando duplicados automáticamente</p>
+    </div>
+  </div>
+
+  <!-- Toast de notificaciones -->
+  <div
+    id="toast"
+    class="fixed bottom-5 right-5 z-50 hidden items-center gap-2.5 px-4 py-3 rounded-xl bg-slate-800 border border-slate-700 text-slate-100 text-xs font-medium shadow-2xl"
+    role="status"
+    aria-live="polite"
+  >
+    <span id="toast-dot" class="w-2 h-2 rounded-full bg-emerald-400"></span>
+    <span id="toast-message"></span>
+  </div>
+
+  <!-- Lógica principal ES6 Module -->
+  <script type="module" src="./app.js"></script>
+</body>
+</html>
