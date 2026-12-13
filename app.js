@@ -62,10 +62,6 @@ const dom = {
   fileInput: document.getElementById('csv-file-input'),
   fileInputTopbar: document.getElementById('csv-file-input-topbar'),
   btnAddCsvTopbar: document.getElementById('btn-add-csv-topbar'),
-  btnThemeToggle: document.getElementById('btn-theme-toggle'),
-  iconThemeSun: document.getElementById('icon-theme-sun'),
-  iconThemeMoon: document.getElementById('icon-theme-moon'),
-  themeToggleLabel: document.getElementById('theme-toggle-label'),
   btnLoadDemo: document.getElementById('btn-load-demo'),
   btnSaveSession: document.getElementById('btn-save-session'),
   btnClearData: document.getElementById('btn-clear-data'),
@@ -1585,41 +1581,15 @@ function tryRestoreExplicitSession() {
 }
 
 /**
- * Alterna entre modo oscuro (por defecto) y modo claro en memoria,
- * actualizando atributos ARIA y repintando el gráfico con contraste adecuado.
- */
-function toggleTheme() {
-  const root = document.documentElement;
-  const isNowDark = root.classList.toggle('dark');
-
-  if (dom.btnThemeToggle) {
-    dom.btnThemeToggle.setAttribute('aria-pressed', String(!isNowDark));
-    dom.btnThemeToggle.setAttribute(
-      'aria-label',
-      isNowDark ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro'
-    );
-  }
-  if (dom.iconThemeSun && dom.iconThemeMoon) {
-    dom.iconThemeSun.classList.toggle('hidden', !isNowDark);
-    dom.iconThemeMoon.classList.toggle('hidden', isNowDark);
-  }
-  if (dom.themeToggleLabel) {
-    dom.themeToggleLabel.textContent = isNowDark ? 'Claro' : 'Oscuro';
-  }
-
-  if (state.analysis && state.selectedYear && state.analysis.byYear[state.selectedYear]) {
-    renderMonthlyChart(state.analysis.byYear[state.selectedYear]);
-  }
-}
-
-/**
  * Inicialización de listeners y eventos.
  */
 function initEventListeners() {
-  // Selector de tema Claro / Oscuro
-  if (dom.btnThemeToggle) {
-    dom.btnThemeToggle.addEventListener('click', toggleTheme);
-  }
+  // Repintar gráfico cuando el selector de tema cambia entre modo oscuro y claro
+  window.addEventListener('themechange', () => {
+    if (state.analysis && state.selectedYear && state.analysis.byYear[state.selectedYear]) {
+      renderMonthlyChart(state.analysis.byYear[state.selectedYear]);
+    }
+  });
 
   // Carga de uno o varios archivos por selector
   dom.fileInput.addEventListener('change', (e) => {

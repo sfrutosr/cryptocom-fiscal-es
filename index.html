@@ -61,9 +61,13 @@
       font-feature-settings: "cv02", "cv03", "cv04", "cv11";
       transition: background-color 0.2s ease, color 0.2s ease;
     }
+    html:not(.dark) body {
+      background-color: #f8fafc !important;
+      color: #0f172a !important;
+    }
     html.dark body {
-      background-color: #060a13;
-      color: #e2e8f0;
+      background-color: #060a13 !important;
+      color: #e2e8f0 !important;
     }
 
     .num-tabular {
@@ -1038,7 +1042,32 @@
     <span id="toast-message"></span>
   </div>
 
+  <!-- Selector de tema Claro / Oscuro (independiente y sin dependencia de caché de módulos) -->
+  <script>
+    (function () {
+      const btn = document.getElementById('btn-theme-toggle');
+      const iconSun = document.getElementById('icon-theme-sun');
+      const iconMoon = document.getElementById('icon-theme-moon');
+      const label = document.getElementById('theme-toggle-label');
+      if (!btn) return;
+
+      btn.addEventListener('click', function () {
+        const isNowDark = document.documentElement.classList.toggle('dark');
+        btn.setAttribute('aria-pressed', String(!isNowDark));
+        btn.setAttribute('aria-label', isNowDark ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro');
+        if (iconSun && iconMoon) {
+          iconSun.classList.toggle('hidden', !isNowDark);
+          iconMoon.classList.toggle('hidden', isNowDark);
+        }
+        if (label) {
+          label.textContent = isNowDark ? 'Claro' : 'Oscuro';
+        }
+        window.dispatchEvent(new CustomEvent('themechange', { detail: { isDark: isNowDark } }));
+      });
+    })();
+  </script>
+
   <!-- Lógica principal ES6 Module -->
-  <script type="module" src="./app.js"></script>
+  <script type="module" src="./app.js?v=20261213"></script>
 </body>
 </html>
