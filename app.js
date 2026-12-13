@@ -943,14 +943,14 @@ function renderMonthlyChart(yearData) {
   }
 
   const isDark = document.documentElement.classList.contains('dark');
-  const legendColor = isDark ? '#cbd5e1' : '#334155';
-  const tickColor = isDark ? '#94a3b8' : '#475569';
-  const gridColorX = isDark ? 'rgba(51, 65, 85, 0.25)' : 'rgba(148, 163, 184, 0.25)';
-  const gridColorY = isDark ? 'rgba(51, 65, 85, 0.35)' : 'rgba(148, 163, 184, 0.35)';
-  const tooltipBg = isDark ? '#0f172a' : '#ffffff';
-  const tooltipBorder = isDark ? '#334155' : '#cbd5e1';
-  const tooltipTitle = isDark ? '#f8fafc' : '#0f172a';
-  const tooltipBody = isDark ? '#e2e8f0' : '#334155';
+  const legendColor = isDark ? '#cbd5e1' : '#0f172a';
+  const tickColor = isDark ? '#94a3b8' : '#334155';
+  const gridColorX = isDark ? 'rgba(51, 65, 85, 0.25)' : 'rgba(100, 116, 139, 0.22)';
+  const gridColorY = isDark ? 'rgba(51, 65, 85, 0.35)' : 'rgba(100, 116, 139, 0.28)';
+  const tooltipBg = isDark ? '#0f172a' : '#f4f7fa';
+  const tooltipBorder = isDark ? '#334155' : '#94a3b8';
+  const tooltipTitle = isDark ? '#f8fafc' : '#0b1220';
+  const tooltipBody = isDark ? '#e2e8f0' : '#1e293b';
 
   const ctx = dom.monthlyChartCanvas.getContext('2d');
   state.chartInstance = new window.Chart(ctx, {
