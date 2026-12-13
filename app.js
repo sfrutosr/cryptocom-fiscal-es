@@ -61,6 +61,11 @@ const dom = {
   globalDropOverlay: document.getElementById('global-drop-overlay'),
   fileInput: document.getElementById('csv-file-input'),
   fileInputTopbar: document.getElementById('csv-file-input-topbar'),
+  btnAddCsvTopbar: document.getElementById('btn-add-csv-topbar'),
+  btnThemeToggle: document.getElementById('btn-theme-toggle'),
+  iconThemeSun: document.getElementById('icon-theme-sun'),
+  iconThemeMoon: document.getElementById('icon-theme-moon'),
+  themeToggleLabel: document.getElementById('theme-toggle-label'),
   btnLoadDemo: document.getElementById('btn-load-demo'),
   btnSaveSession: document.getElementById('btn-save-session'),
   btnClearData: document.getElementById('btn-clear-data'),
@@ -941,6 +946,16 @@ function renderMonthlyChart(yearData) {
     state.chartInstance = null;
   }
 
+  const isDark = document.documentElement.classList.contains('dark');
+  const legendColor = isDark ? '#cbd5e1' : '#334155';
+  const tickColor = isDark ? '#94a3b8' : '#475569';
+  const gridColorX = isDark ? 'rgba(51, 65, 85, 0.25)' : 'rgba(148, 163, 184, 0.25)';
+  const gridColorY = isDark ? 'rgba(51, 65, 85, 0.35)' : 'rgba(148, 163, 184, 0.35)';
+  const tooltipBg = isDark ? '#0f172a' : '#ffffff';
+  const tooltipBorder = isDark ? '#334155' : '#cbd5e1';
+  const tooltipTitle = isDark ? '#f8fafc' : '#0f172a';
+  const tooltipBody = isDark ? '#e2e8f0' : '#334155';
+
   const ctx = dom.monthlyChartCanvas.getContext('2d');
   state.chartInstance = new window.Chart(ctx, {
     type: 'bar',
@@ -950,8 +965,8 @@ function renderMonthlyChart(yearData) {
         {
           label: 'Compras Fiat (EUR)',
           data: purchasesEur.map((v) => Number(v.toFixed(2))),
-          backgroundColor: 'rgba(56, 189, 248, 0.75)',
-          borderColor: 'rgba(56, 189, 248, 1)',
+          backgroundColor: isDark ? 'rgba(56, 189, 248, 0.75)' : 'rgba(2, 132, 199, 0.8)',
+          borderColor: isDark ? 'rgba(56, 189, 248, 1)' : 'rgba(2, 132, 199, 1)',
           borderWidth: 1,
           borderRadius: 5,
           stack: 'purchases',
@@ -959,8 +974,8 @@ function renderMonthlyChart(yearData) {
         {
           label: 'Staking / Earn · Casilla 0033 (EUR)',
           data: earnEur.map((v) => Number(v.toFixed(2))),
-          backgroundColor: 'rgba(129, 140, 248, 0.85)',
-          borderColor: 'rgba(129, 140, 248, 1)',
+          backgroundColor: isDark ? 'rgba(129, 140, 248, 0.85)' : 'rgba(79, 70, 229, 0.85)',
+          borderColor: isDark ? 'rgba(129, 140, 248, 1)' : 'rgba(79, 70, 229, 1)',
           borderWidth: 1,
           borderRadius: 5,
           stack: 'rewards',
@@ -968,8 +983,8 @@ function renderMonthlyChart(yearData) {
         {
           label: 'Cashback / Referidos · Casilla 0304 (EUR)',
           data: generalRewardEur.map((v) => Number(v.toFixed(2))),
-          backgroundColor: 'rgba(251, 191, 36, 0.85)',
-          borderColor: 'rgba(251, 191, 36, 1)',
+          backgroundColor: isDark ? 'rgba(251, 191, 36, 0.85)' : 'rgba(217, 119, 6, 0.85)',
+          borderColor: isDark ? 'rgba(251, 191, 36, 1)' : 'rgba(217, 119, 6, 1)',
           borderWidth: 1,
           borderRadius: 5,
           stack: 'rewards',
@@ -988,7 +1003,7 @@ function renderMonthlyChart(yearData) {
           position: 'top',
           align: 'end',
           labels: {
-            color: '#cbd5e1',
+            color: legendColor,
             boxWidth: 12,
             boxHeight: 12,
             padding: 16,
@@ -996,11 +1011,11 @@ function renderMonthlyChart(yearData) {
           },
         },
         tooltip: {
-          backgroundColor: '#0f172a',
-          borderColor: '#334155',
+          backgroundColor: tooltipBg,
+          borderColor: tooltipBorder,
           borderWidth: 1,
-          titleColor: '#f8fafc',
-          bodyColor: '#e2e8f0',
+          titleColor: tooltipTitle,
+          bodyColor: tooltipBody,
           padding: 10,
           callbacks: {
             label(context) {
@@ -1011,14 +1026,14 @@ function renderMonthlyChart(yearData) {
       },
       scales: {
         x: {
-          grid: { color: 'rgba(51, 65, 85, 0.25)' },
-          ticks: { color: '#94a3b8', font: { size: 11 } },
+          grid: { color: gridColorX },
+          ticks: { color: tickColor, font: { size: 11 } },
         },
         y: {
           beginAtZero: true,
-          grid: { color: 'rgba(51, 65, 85, 0.35)' },
+          grid: { color: gridColorY },
           ticks: {
-            color: '#94a3b8',
+            color: tickColor,
             font: { family: 'JetBrains Mono, monospace', size: 11 },
             callback(value) {
               return `${value} €`;
@@ -1570,9 +1585,42 @@ function tryRestoreExplicitSession() {
 }
 
 /**
+ * Alterna entre modo oscuro (por defecto) y modo claro en memoria,
+ * actualizando atributos ARIA y repintando el gráfico con contraste adecuado.
+ */
+function toggleTheme() {
+  const root = document.documentElement;
+  const isNowDark = root.classList.toggle('dark');
+
+  if (dom.btnThemeToggle) {
+    dom.btnThemeToggle.setAttribute('aria-pressed', String(!isNowDark));
+    dom.btnThemeToggle.setAttribute(
+      'aria-label',
+      isNowDark ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro'
+    );
+  }
+  if (dom.iconThemeSun && dom.iconThemeMoon) {
+    dom.iconThemeSun.classList.toggle('hidden', !isNowDark);
+    dom.iconThemeMoon.classList.toggle('hidden', isNowDark);
+  }
+  if (dom.themeToggleLabel) {
+    dom.themeToggleLabel.textContent = isNowDark ? 'Claro' : 'Oscuro';
+  }
+
+  if (state.analysis && state.selectedYear && state.analysis.byYear[state.selectedYear]) {
+    renderMonthlyChart(state.analysis.byYear[state.selectedYear]);
+  }
+}
+
+/**
  * Inicialización de listeners y eventos.
  */
 function initEventListeners() {
+  // Selector de tema Claro / Oscuro
+  if (dom.btnThemeToggle) {
+    dom.btnThemeToggle.addEventListener('click', toggleTheme);
+  }
+
   // Carga de uno o varios archivos por selector
   dom.fileInput.addEventListener('change', (e) => {
     handleFilesUpload(e.target.files, { replace: false });
@@ -1583,7 +1631,29 @@ function initEventListeners() {
     e.target.value = '';
   });
 
-  // Zona Drag & Drop (pantalla inicial)
+  // Accesibilidad por teclado en el botón "Añadir CSV(s)" de la barra superior
+  if (dom.btnAddCsvTopbar) {
+    dom.btnAddCsvTopbar.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        dom.fileInputTopbar.click();
+      }
+    });
+  }
+
+  // Zona Drag & Drop (clic + teclado Enter/Espacio + arrastrar y soltar)
+  dom.dropZone.addEventListener('click', (e) => {
+    if (e.target !== dom.fileInput) {
+      dom.fileInput.click();
+    }
+  });
+  dom.dropZone.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      dom.fileInput.click();
+    }
+  });
+
   ['dragenter', 'dragover'].forEach((evt) => {
     dom.dropZone.addEventListener(evt, (e) => {
       e.preventDefault();
