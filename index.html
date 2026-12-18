@@ -413,11 +413,302 @@
       color: #f8fafc !important;
       border-color: #334155 !important;
     }
+
+    /* =====================================================================
+       INFORME FISCAL EN PDF (@media print) — DOSIER A4 LIMPIO Y ESTRICTO
+       ===================================================================== */
+    .print-only {
+      display: none !important;
+    }
+
+    @page {
+      size: A4;
+      margin: 14mm;
+    }
+
+    @media print {
+      * {
+        print-color-adjust: exact !important;
+        -webkit-print-color-adjust: exact !important;
+        box-shadow: none !important;
+        text-shadow: none !important;
+      }
+
+      html,
+      html.dark,
+      html:not(.dark),
+      body,
+      html.dark body,
+      html:not(.dark) body {
+        display: block !important;
+        background: #ffffff !important;
+        background-color: #ffffff !important;
+        color: #111827 !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        min-height: auto !important;
+        font-size: 9.5pt !important;
+        line-height: 1.35 !important;
+      }
+
+      .no-print {
+        display: none !important;
+      }
+
+      .print-only {
+        display: block !important;
+      }
+
+      main {
+        max-width: none !important;
+        width: 100% !important;
+        margin: 0 !important;
+        padding: 0 !important;
+      }
+
+      #dashboard-view {
+        display: block !important;
+      }
+      #dashboard-view.hidden {
+        display: none !important;
+      }
+
+      /* Cabecera exclusiva del dosier PDF */
+      #print-report-header {
+        border-bottom: 2px solid #111827 !important;
+        padding-bottom: 8px !important;
+        margin-bottom: 14px !important;
+      }
+      #print-report-header h1 {
+        font-size: 15pt !important;
+        font-weight: 700 !important;
+        color: #111827 !important;
+        margin: 0 0 2px 0 !important;
+      }
+      #print-report-header .print-subtitle {
+        font-size: 10.5pt !important;
+        font-weight: 600 !important;
+        color: #1f2937 !important;
+        margin: 0 0 6px 0 !important;
+      }
+      #print-report-header .print-meta {
+        font-family: 'JetBrains Mono', ui-monospace, monospace !important;
+        font-size: 8pt !important;
+        color: #4b5563 !important;
+      }
+
+      /* Secciones del dosier: fondo blanco, bordes finos #d1d5db, sin recortes */
+      #renta-web-section,
+      #currency-summary-section {
+        background-color: #ffffff !important;
+        border: 1px solid #d1d5db !important;
+        border-radius: 6px !important;
+        overflow: visible !important;
+        margin-top: 0 !important;
+        margin-bottom: 14px !important;
+      }
+
+      #renta-web-section > div,
+      #currency-summary-section > div {
+        padding: 10px 12px !important;
+      }
+
+      /* Evitar recortes por contenedores con scroll horizontal */
+      .overflow-x-auto,
+      .overflow-hidden {
+        overflow: visible !important;
+      }
+
+      /* Forzar paleta limpia de impresión aunque el usuario esté en modo oscuro */
+      html.dark .bg-surface-900,
+      html.dark .bg-surface-900\/80,
+      html.dark .bg-surface-900\/70,
+      html.dark .bg-surface-850,
+      html.dark .bg-surface-850\/70,
+      html.dark .bg-surface-850\/90,
+      html.dark .bg-surface-800,
+      html.dark .bg-slate-900\/70,
+      html.dark .bg-slate-800,
+      html:not(.dark) .bg-surface-900,
+      html:not(.dark) .bg-surface-850,
+      html:not(.dark) .bg-surface-800,
+      html:not(.dark) .bg-slate-900\/70,
+      html:not(.dark) .bg-slate-800 {
+        background-color: #ffffff !important;
+      }
+
+      html.dark .text-white,
+      html.dark .text-slate-100,
+      html.dark .text-slate-200,
+      html:not(.dark) .text-white,
+      html:not(.dark) .text-slate-100,
+      html:not(.dark) .text-slate-200 {
+        color: #111827 !important;
+      }
+
+      html.dark .text-slate-300,
+      html.dark .text-slate-400,
+      html:not(.dark) .text-slate-300,
+      html:not(.dark) .text-slate-400 {
+        color: #374151 !important;
+      }
+
+      html.dark .text-slate-500,
+      html.dark .text-slate-600,
+      html:not(.dark) .text-slate-500,
+      html:not(.dark) .text-slate-600 {
+        color: #4b5563 !important;
+      }
+
+      html.dark .text-sky-400,
+      html.dark .text-sky-300,
+      html:not(.dark) .text-sky-400,
+      html:not(.dark) .text-sky-300 {
+        color: #0369a1 !important;
+      }
+
+      html.dark .border-slate-800,
+      html.dark .border-slate-800\/80,
+      html.dark .border-slate-800\/70,
+      html.dark .border-slate-700,
+      html:not(.dark) .border-slate-800,
+      html:not(.dark) .border-slate-800\/80,
+      html:not(.dark) .border-slate-800\/70,
+      html:not(.dark) .border-slate-700 {
+        border-color: #d1d5db !important;
+      }
+
+      .divide-slate-800\/70 > :not([hidden]) ~ :not([hidden]) {
+        border-color: #e5e7eb !important;
+      }
+
+      /* Badges de casillas y colores suaves de ganancias/pérdidas legibles en papel */
+      html.dark .bg-indigo-500\/5,
+      html:not(.dark) .bg-indigo-500\/5 {
+        background-color: #f5f7ff !important;
+      }
+      html.dark .bg-indigo-500\/15,
+      html.dark .bg-indigo-500\/20,
+      html:not(.dark) .bg-indigo-500\/15,
+      html:not(.dark) .bg-indigo-500\/20 {
+        background-color: #eef2ff !important;
+      }
+      html.dark .border-indigo-500\/25,
+      html.dark .border-indigo-500\/40,
+      html:not(.dark) .border-indigo-500\/25,
+      html:not(.dark) .border-indigo-500\/40 {
+        border-color: #c7d2fe !important;
+      }
+      html.dark .text-indigo-300,
+      html.dark .text-indigo-400,
+      html:not(.dark) .text-indigo-300,
+      html:not(.dark) .text-indigo-400 {
+        color: #312e81 !important;
+      }
+
+      html.dark .bg-amber-500\/5,
+      html:not(.dark) .bg-amber-500\/5 {
+        background-color: #fffbeb !important;
+      }
+      html.dark .bg-amber-500\/20,
+      html:not(.dark) .bg-amber-500\/20 {
+        background-color: #fef3c7 !important;
+      }
+      html.dark .border-amber-500\/25,
+      html.dark .border-amber-500\/40,
+      html:not(.dark) .border-amber-500\/25,
+      html:not(.dark) .border-amber-500\/40 {
+        border-color: #fcd34d !important;
+      }
+      html.dark .text-amber-300,
+      html.dark .text-amber-400,
+      html:not(.dark) .text-amber-300,
+      html:not(.dark) .text-amber-400 {
+        color: #78350f !important;
+      }
+
+      html.dark .text-emerald-400,
+      html.dark .text-emerald-300,
+      html:not(.dark) .text-emerald-400,
+      html:not(.dark) .text-emerald-300 {
+        color: #047857 !important;
+      }
+
+      html.dark .text-rose-400,
+      html.dark .text-rose-300,
+      html:not(.dark) .text-rose-400,
+      html:not(.dark) .text-rose-300 {
+        color: #be123c !important;
+      }
+
+      /* Bloques de casillas y filas de tabla sin cortes entre páginas */
+      .print-avoid-break,
+      tr {
+        break-inside: avoid !important;
+        page-break-inside: avoid !important;
+      }
+
+      thead {
+        display: table-header-group !important;
+      }
+      tfoot {
+        display: table-footer-group !important;
+      }
+
+      thead tr {
+        background-color: #f3f4f6 !important;
+        border-bottom: 1.5px solid #9ca3af !important;
+      }
+      tfoot tr {
+        background-color: #f9fafb !important;
+        border-top: 1.5px solid #9ca3af !important;
+      }
+
+      /* Compactar tablas para encajar holgadamente en ancho A4 */
+      table {
+        width: 100% !important;
+        border-collapse: collapse !important;
+        font-size: 8.2pt !important;
+      }
+      th,
+      td {
+        padding: 5px 6px !important;
+      }
+      #currency-summary-section th,
+      #currency-summary-section td {
+        padding: 5px 4px !important;
+        font-size: 7.8pt !important;
+      }
+
+      /* Ocultar el avatar circular de moneda en la tabla impresa para ganar ancho útil */
+      .print-hide-avatar {
+        display: none !important;
+      }
+
+      /* Mantener Casilla 0033 y Casilla 0304 en 2 columnas compactas en A4 */
+      .print-two-cols {
+        display: grid !important;
+        grid-template-columns: 1fr 1fr !important;
+        gap: 10px !important;
+      }
+
+      /* Nota fiscal breve al pie del dosier */
+      #print-report-footer {
+        margin-top: 12px !important;
+        padding-top: 8px !important;
+        border-top: 1px solid #d1d5db !important;
+        font-size: 7.8pt !important;
+        color: #4b5563 !important;
+        line-height: 1.4 !important;
+        break-inside: avoid !important;
+        page-break-inside: avoid !important;
+      }
+    }
   </style>
 </head>
 <body class="min-h-screen flex flex-col antialiased selection:bg-sky-500/30 selection:text-sky-200">
   <!-- Barra superior fija -->
-  <header class="sticky top-0 z-30 border-b border-slate-800/80 bg-surface-950/90 backdrop-blur-md">
+  <header class="no-print sticky top-0 z-30 border-b border-slate-800/80 bg-surface-950/90 backdrop-blur-md">
     <div class="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 min-h-[4rem] py-2 flex items-center justify-between gap-3 flex-wrap">
       <div class="flex items-center gap-3 min-w-0">
         <div class="brand-logo-icon w-9 h-9 rounded-lg bg-gradient-to-br from-sky-500 to-indigo-600 flex items-center justify-center shadow-lg shadow-sky-500/20 shrink-0 text-white">
@@ -533,7 +824,7 @@
     <!-- =====================================================================
          VISTA 1: PANTALLA DE CARGA CSV (LANDING)
          ===================================================================== -->
-    <section id="upload-view" class="max-w-4xl mx-auto py-4 sm:py-10 space-y-8">
+    <section id="upload-view" class="no-print max-w-4xl mx-auto py-4 sm:py-10 space-y-8">
       <div class="text-center space-y-3">
         <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-medium bg-sky-500/10 text-sky-300 border border-sky-500/25">
           <span>Sin servidor · Sin envío de datos · Código 100% client-side</span>
@@ -662,8 +953,19 @@
          ===================================================================== -->
     <div id="dashboard-view" class="hidden space-y-6">
 
+      <!-- Cabecera exclusiva para impresión / Informe Fiscal en PDF -->
+      <header id="print-report-header" class="print-only" aria-hidden="true">
+        <h1>Informe Fiscal de Criptomonedas · IRPF España</h1>
+        <p class="print-subtitle">
+          Ejercicio <span id="print-year">—</span> · Crypto.com Fiscal ES
+        </p>
+        <p class="print-meta">
+          Fecha de generación: <span id="print-generated-at">—</span> · Método: FIFO · Operaciones procesadas: <span id="print-ops-count">0</span>
+        </p>
+      </header>
+
       <!-- Barra de contexto: Selector de Año Fiscal + Opciones -->
-      <section class="rounded-2xl bg-surface-900 border border-slate-800 p-4 sm:p-5 space-y-3.5">
+      <section class="no-print rounded-2xl bg-surface-900 border border-slate-800 p-4 sm:p-5 space-y-3.5">
         <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
           <div class="flex flex-wrap items-center gap-3">
             <div>
@@ -715,12 +1017,12 @@
       </section>
 
       <!-- Contenedor dinámico de avisos (Transaction Kind desconocidos, lotes faltantes, moneda no EUR, etc.) -->
-      <section id="alerts-container" class="space-y-3 hidden"></section>
+      <section id="alerts-container" class="no-print space-y-3 hidden"></section>
 
       <!-- ===================================================================
            TARJETAS KPI SUPERIORES
            =================================================================== -->
-      <section class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+      <section class="no-print grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
         <div class="rounded-2xl bg-surface-900 border border-slate-800 p-5">
           <div class="flex items-center justify-between">
             <span class="text-xs font-medium text-slate-400">Total invertido (Fiat)</span>
@@ -769,7 +1071,7 @@
       <!-- ===================================================================
            SECCIÓN A.1: TABLA DE RESUMEN DESGLOSADO POR MONEDA (PRIMER PLANO)
            =================================================================== -->
-      <section class="rounded-2xl bg-surface-900 border border-slate-800 overflow-hidden">
+      <section id="currency-summary-section" class="rounded-2xl bg-surface-900 border border-slate-800 overflow-hidden">
         <div class="p-5 border-b border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
             <div class="flex items-center gap-2">
@@ -777,11 +1079,11 @@
                 Resumen Desglosado por Moneda · Ejercicio <span class="js-year-label text-sky-400">—</span>
               </h2>
             </div>
-            <p class="text-xs text-slate-400 mt-0.5">
+            <p class="no-print text-xs text-slate-400 mt-0.5">
               Saldos de cartera, compras/permutas, transmisiones FIFO, plusvalías/minusvalías y rendimientos valorados en EUR en la fecha de recepción.
             </p>
           </div>
-          <span class="text-[11px] font-mono text-slate-400 bg-surface-850 border border-slate-800 px-2.5 py-1 rounded-md self-start sm:self-auto">
+          <span class="no-print text-[11px] font-mono text-slate-400 bg-surface-850 border border-slate-800 px-2.5 py-1 rounded-md self-start sm:self-auto">
             Criterio FIFO · Hasta 8 decimales
           </span>
         </div>
@@ -809,39 +1111,51 @@
       <!-- ===================================================================
            SECCIÓN A.2: GUÍA PARA EL BORRADOR DE RENTA WEB (AEAT - ESPAÑA)
            =================================================================== -->
-      <section class="rounded-2xl bg-surface-900 border border-slate-800 overflow-hidden">
+      <section id="renta-web-section" class="rounded-2xl bg-surface-900 border border-slate-800 overflow-hidden">
         <div class="p-5 border-b border-slate-800 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
           <div class="space-y-1">
             <div class="flex flex-wrap items-center gap-2">
-              <span class="inline-flex items-center px-2.5 py-0.5 rounded-md text-xs font-semibold bg-sky-500/15 text-sky-300 border border-sky-500/30">
+              <span class="no-print inline-flex items-center px-2.5 py-0.5 rounded-md text-xs font-semibold bg-sky-500/15 text-sky-300 border border-sky-500/30">
                 AEAT · IRPF España
               </span>
               <h2 class="text-base sm:text-lg font-semibold text-white">
-                Guía para el Borrador de Renta Web · Ejercicio <span class="js-year-label text-sky-400">—</span>
+                Resumen para Renta Web (AEAT) · Ejercicio <span class="js-year-label text-sky-400">—</span>
               </h2>
             </div>
-            <p class="text-xs text-slate-400">
+            <p class="no-print text-xs text-slate-400">
               Importes exactos agrupados por base imponible y casilla listos para trasladar a Renta Web.
             </p>
           </div>
 
-          <div class="flex flex-wrap items-center gap-2">
+          <div class="no-print flex flex-wrap items-center gap-2">
             <button
               id="btn-copy-renta"
               type="button"
               class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-semibold bg-sky-600 hover:bg-sky-500 text-white shadow-sm shadow-sky-600/20 transition-colors"
             >
-              <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true">
                 <path stroke-linecap="round" stroke-linejoin="round" d="M8 5H6a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2v-1M8 5a2 2 0 002 2h2a2 2 0 002-2M8 5a2 2 0 012-2h2a2 2 0 012 2m0 0h2a2 2 0 012 2v3m2 4H10m0 0l3-3m-3 3l3 3" />
               </svg>
               Copiar importes para Renta Web
+            </button>
+            <button
+              id="btn-export-pdf"
+              type="button"
+              aria-label="Generar y descargar informe fiscal en PDF"
+              class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold bg-indigo-600/20 hover:bg-indigo-600/35 text-indigo-200 border border-indigo-500/40 transition-colors"
+              title="Generar dosier fiscal limpio en formato PDF A4 (window.print)"
+            >
+              <svg class="w-4 h-4 text-indigo-300" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z" />
+              </svg>
+              Informe PDF
             </button>
             <button
               id="btn-export-csv"
               type="button"
               class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-medium bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition-colors"
             >
-              <svg class="w-4 h-4 text-emerald-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <svg class="w-4 h-4 text-emerald-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true">
                 <path stroke-linecap="round" stroke-linejoin="round" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
               </svg>
               Informe Detallado (.CSV)
@@ -851,7 +1165,7 @@
               type="button"
               class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-medium bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition-colors"
             >
-              <svg class="w-4 h-4 text-sky-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <svg class="w-4 h-4 text-sky-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true">
                 <path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
               </svg>
               Informe Detallado (.TXT)
@@ -860,9 +1174,9 @@
         </div>
 
         <div class="p-5 space-y-5">
-          <!-- Advertencia AEAT -->
-          <div class="rounded-xl bg-amber-500/10 border border-amber-500/25 p-3.5 flex items-start gap-3">
-            <svg class="w-5 h-5 text-amber-400 shrink-0 mt-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+          <!-- Advertencia AEAT (en PDF se muestra la nota compacta del pie del dosier) -->
+          <div class="no-print rounded-xl bg-amber-500/10 border border-amber-500/25 p-3.5 flex items-start gap-3">
+            <svg class="w-5 h-5 text-amber-400 shrink-0 mt-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true">
               <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
             </svg>
             <p class="text-xs text-amber-200/90 leading-relaxed">
@@ -871,7 +1185,7 @@
           </div>
 
           <!-- Apartado 1: Transmisiones (Casillas 1800 / 1804 / 1806) - Base del Ahorro -->
-          <div class="rounded-xl bg-surface-850 border border-indigo-500/25 overflow-hidden">
+          <div class="print-avoid-break rounded-xl bg-surface-850 border border-indigo-500/25 overflow-hidden">
             <div class="px-4 py-3.5 border-b border-slate-800 flex flex-wrap items-center justify-between gap-2 bg-indigo-500/5">
               <div class="flex flex-wrap items-center gap-2">
                 <span class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-indigo-500/20 text-indigo-300 border border-indigo-500/40">
@@ -906,9 +1220,9 @@
           </div>
 
           <!-- Apartados 2 y 3 en paralelo: Casilla 0033 (Base del Ahorro) vs Casilla 0304 (Base General) -->
-          <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+          <div class="print-two-cols grid grid-cols-1 lg:grid-cols-2 gap-5">
             <!-- Apartado 2: Casilla 0033 -->
-            <div class="rounded-xl bg-surface-850 border border-indigo-500/25 flex flex-col">
+            <div class="print-avoid-break rounded-xl bg-surface-850 border border-indigo-500/25 flex flex-col">
               <div class="px-4 py-3.5 border-b border-slate-800 flex items-center justify-between gap-2 bg-indigo-500/5">
                 <div class="flex items-center gap-2 flex-wrap">
                   <span class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-indigo-500/20 text-indigo-300 border border-indigo-500/40">
@@ -938,7 +1252,7 @@
             </div>
 
             <!-- Apartado 3: Casilla 0304 -->
-            <div class="rounded-xl bg-surface-850 border border-amber-500/25 flex flex-col">
+            <div class="print-avoid-break rounded-xl bg-surface-850 border border-amber-500/25 flex flex-col">
               <div class="px-4 py-3.5 border-b border-slate-800 flex items-center justify-between gap-2 bg-amber-500/5">
                 <div class="flex items-center gap-2 flex-wrap">
                   <span class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-amber-500/20 text-amber-300 border border-amber-500/40">
@@ -973,7 +1287,7 @@
       <!-- ===================================================================
            SECCIÓN C.1: GRÁFICO MENSUAL (COMPRAS VS RECOMPENSAS EN EUR)
            =================================================================== -->
-      <section class="rounded-2xl bg-surface-900 border border-slate-800 p-5">
+      <section class="no-print rounded-2xl bg-surface-900 border border-slate-800 p-5">
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
           <div>
             <h2 class="text-base font-semibold text-white">
@@ -992,7 +1306,7 @@
       <!-- ===================================================================
            SECCIÓN C.2: TABLA DE HISTORIAL DE OPERACIONES FILTRABLE
            =================================================================== -->
-      <section id="history-section" class="rounded-2xl bg-surface-900 border border-slate-800 overflow-hidden">
+      <section id="history-section" class="no-print rounded-2xl bg-surface-900 border border-slate-800 overflow-hidden">
         <div class="p-5 border-b border-slate-800 space-y-4">
           <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
             <div>
@@ -1104,11 +1418,16 @@
           </div>
         </div>
       </section>
+
+      <!-- Nota fiscal breve exclusiva del pie del Informe PDF -->
+      <aside id="print-report-footer" class="print-only" aria-hidden="true">
+        <strong>Nota fiscal orientativa:</strong> En España, el criterio FIFO aplica de forma global por contribuyente para cada criptomoneda en el conjunto de todos sus exchanges y wallets (no solo Crypto.com). Este documento es meramente orientativo y no constituye asesoramiento fiscal oficial; verifica siempre la numeración vigente de casillas en Renta Web (AEAT).
+      </aside>
     </div>
   </main>
 
   <!-- Pie de página -->
-  <footer class="border-t border-slate-800/80 py-6 mt-8">
+  <footer class="no-print border-t border-slate-800/80 py-6 mt-8">
     <div class="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 flex flex-col gap-3 text-xs text-slate-500">
       <div class="flex flex-col sm:flex-row items-center justify-between gap-2 text-center sm:text-left">
         <p>
@@ -1146,7 +1465,7 @@
   <!-- Modal de detalle FIFO de una operación -->
   <div
     id="fifo-modal"
-    class="fixed inset-0 z-50 hidden items-center justify-center bg-black/75 backdrop-blur-sm p-4"
+    class="no-print fixed inset-0 z-50 hidden items-center justify-center bg-black/75 backdrop-blur-sm p-4"
     role="dialog"
     aria-modal="true"
     aria-labelledby="fifo-modal-title"
@@ -1175,7 +1494,7 @@
   <!-- Overlay de arrastrar y soltar archivos adicionales en el dashboard -->
   <div
     id="global-drop-overlay"
-    class="fixed inset-0 z-40 hidden items-center justify-center bg-surface-950/85 backdrop-blur-sm border-4 border-dashed border-sky-500 m-4 rounded-2xl pointer-events-none"
+    class="no-print fixed inset-0 z-40 hidden items-center justify-center bg-surface-950/85 backdrop-blur-sm border-4 border-dashed border-sky-500 m-4 rounded-2xl pointer-events-none"
   >
     <div class="text-center space-y-2 p-6">
       <div class="w-14 h-14 mx-auto rounded-2xl bg-sky-500/20 border border-sky-400/40 flex items-center justify-center text-sky-300">
@@ -1191,7 +1510,7 @@
   <!-- Toast de notificaciones -->
   <div
     id="toast"
-    class="fixed bottom-5 right-5 z-50 hidden items-center gap-2.5 px-4 py-3 rounded-xl bg-slate-800 border border-slate-700 text-slate-100 text-xs font-medium shadow-2xl"
+    class="no-print fixed bottom-5 right-5 z-50 hidden items-center gap-2.5 px-4 py-3 rounded-xl bg-slate-800 border border-slate-700 text-slate-100 text-xs font-medium shadow-2xl"
     role="status"
     aria-live="polite"
   >
@@ -1225,6 +1544,6 @@
   </script>
 
   <!-- Lógica principal ES6 Module -->
-  <script type="module" src="./app.js?v=20261213b"></script>
+  <script type="module" src="./app.js?v=20261218"></script>
 </body>
 </html>

@@ -94,8 +94,13 @@ const dom = {
   renta0304List: document.getElementById('renta-0304-list'),
 
   btnCopyRenta: document.getElementById('btn-copy-renta'),
+  btnExportPdf: document.getElementById('btn-export-pdf'),
   btnExportCsv: document.getElementById('btn-export-csv'),
   btnExportTxt: document.getElementById('btn-export-txt'),
+
+  printYear: document.getElementById('print-year'),
+  printGeneratedAt: document.getElementById('print-generated-at'),
+  printOpsCount: document.getElementById('print-ops-count'),
 
   monthlyChartCanvas: document.getElementById('monthly-chart-canvas'),
 
@@ -451,6 +456,33 @@ function renderAll() {
   renderMonthlyChart(yearData);
   populateHistoryFilters();
   renderHistoryTable();
+  updatePrintReportMetadata();
+}
+
+/**
+ * Actualiza los metadatos dinámicos de la cabecera exclusiva para impresión / PDF.
+ */
+function updatePrintReportMetadata() {
+  if (!state.analysis || !state.selectedYear) return;
+  const year = state.selectedYear;
+  const totalOps = state.analysis.totals.totalOperations;
+  const yearOps = state.analysis.operations.filter((op) => op.year === year).length;
+
+  if (dom.printYear) {
+    dom.printYear.textContent = String(year);
+  }
+  if (dom.printGeneratedAt) {
+    dom.printGeneratedAt.textContent = new Date().toLocaleString('es-ES', {
+      dateStyle: 'short',
+      timeStyle: 'short',
+    });
+  }
+  if (dom.printOpsCount) {
+    dom.printOpsCount.textContent =
+      state.analysis.years.length > 1
+        ? `${yearOps} en ${year} (${totalOps} totales en FIFO)`
+        : String(totalOps);
+  }
 }
 
 function renderYearSelectors() {
@@ -734,7 +766,7 @@ function renderCurrencySummaryTable(yearData) {
         <tr class="hover:bg-slate-800/40 transition-colors">
           <td class="py-3.5 px-4">
             <div class="flex items-center gap-2.5">
-              <div class="w-8 h-8 rounded-lg bg-slate-800 border border-slate-700 flex items-center justify-center font-mono text-xs font-bold text-sky-300">
+              <div class="print-hide-avatar w-8 h-8 rounded-lg bg-slate-800 border border-slate-700 flex items-center justify-center font-mono text-xs font-bold text-sky-300">
                 ${escapeHtml(c.currency.slice(0, 4))}
               </div>
               <div>
@@ -1710,7 +1742,27 @@ function initEventListeners() {
     showToast('Cálculo FIFO actualizado con el nuevo criterio para depósitos externos.', 'info');
   });
 
-  // Acciones de Renta Web: Copiar / Descargar CSV / Descargar TXT
+  // Acciones de Renta Web: Copiar / Informe PDF / Descargar CSV / Descargar TXT
+  const originalDocumentTitle = document.title;
+  window.addEventListener('beforeprint', () => {
+    updatePrintReportMetadata();
+    if (state.selectedYear) {
+      document.title = `Informe_Fiscal_CryptoCom_IRPF_${state.selectedYear}`;
+    }
+  });
+  window.addEventListener('afterprint', () => {
+    document.title = originalDocumentTitle;
+  });
+
+  if (dom.btnExportPdf) {
+    dom.btnExportPdf.addEventListener('click', () => {
+      if (!state.analysis || !state.selectedYear) return;
+      updatePrintReportMetadata();
+      document.title = `Informe_Fiscal_CryptoCom_IRPF_${state.selectedYear}`;
+      window.print();
+    });
+  }
+
   dom.btnCopyRenta.addEventListener('click', async () => {
     if (!state.analysis || !state.selectedYear) return;
     const yearData = state.analysis.byYear[state.selectedYear];
