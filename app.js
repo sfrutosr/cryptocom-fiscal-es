@@ -1547,6 +1547,11 @@ function clearAllData() {
     state.chartInstance = null;
   }
 
+  const existingPrintFrame = document.getElementById('pdf-print-frame');
+  if (existingPrintFrame) {
+    existingPrintFrame.remove();
+  }
+
   dom.fileInput.value = '';
   dom.fileInputTopbar.value = '';
   dom.depositCostMode.value = 'zero';
@@ -1742,10 +1747,535 @@ function initEventListeners() {
     showToast('Cálculo FIFO actualizado con el nuevo criterio para depósitos externos.', 'info');
   });
 
+/**
+ * Genera el documento HTML autocontenido del dosier fiscal A4 para imprimir a PDF.
+ * No depende de Tailwind CDN ni del tema activo (siempre blanco, alto contraste y sin elementos web).
+ */
+function buildPrintablePdfHtml(yearData, year, totalOps, yearOps, multiYear) {
+  const rw = yearData.rentaWeb;
+  const generatedAt = new Date().toLocaleString('es-ES', {
+    dateStyle: 'short',
+    timeStyle: 'short',
+  });
+  const opsLabel = multiYear ? `${yearOps} en ${year} (${totalOps} totales FIFO)` : String(totalOps);
+
+  const disposalsRows =
+    rw.disposalsByCurrency.length === 0
+      ? `<tr><td colspan="5" class="muted center">Sin transmisiones (ventas o permutas) registradas en el ejercicio ${year}.</td></tr>`
+      : rw.disposalsByCurrency
+          .map((item) => {
+            const cls = item.netGainLossEur >= 0 ? 'pos' : 'neg';
+            const sign = item.netGainLossEur >= 0 ? '+' : '';
+            return `
+              <tr>
+                <td><span class="coin-tag">${escapeHtml(item.currency)}</span></td>
+                <td class="num right">${formatCrypto(item.soldQty)} ${escapeHtml(item.currency)}<br><span class="sub">${item.operationsCount} transmisión(es)</span></td>
+                <td class="num right strong">${formatEur(item.transmissionEur)}</td>
+                <td class="num right">${formatEur(item.acquisitionFifoEur)}</td>
+                <td class="num right strong ${cls}">${sign}${formatEur(item.netGainLossEur)}</td>
+              </tr>
+            `;
+          })
+          .join('');
+
+  const disposalsFoot =
+    rw.disposalsByCurrency.length === 0
+      ? ''
+      : `
+        <tfoot>
+          <tr>
+            <td colspan="2">TOTAL TRANSMISIONES (Base del Ahorro)</td>
+            <td class="num right">${formatEur(rw.totalTransmissionEur)}</td>
+            <td class="num right">${formatEur(rw.totalAcquisitionEur)}</td>
+            <td class="num right ${rw.totalCapitalGainLossEur >= 0 ? 'pos' : 'neg'}">${rw.totalCapitalGainLossEur >= 0 ? '+' : ''}${formatEur(rw.totalCapitalGainLossEur)}</td>
+          </tr>
+        </tfoot>
+      `;
+
+  const renderRewardItems = (items, byKind, emptyText) => {
+    if (!items || items.length === 0) {
+      return `<p class="muted italic">${escapeHtml(emptyText)}</p>`;
+    }
+    const coinList = items
+      .map(
+        (it) => `
+        <div class="list-row">
+          <span><strong>${escapeHtml(it.currency)}</strong> · <span class="num">${formatCrypto(it.qty)} ud. (${it.count})</span></span>
+          <span class="num strong">${formatEur(it.eur)}</span>
+        </div>
+      `
+      )
+      .join('');
+    const kindList =
+      byKind && byKind.length > 0
+        ? `
+          <div class="kind-block">
+            <div class="kind-title">Desglose por Transaction Kind</div>
+            ${byKind
+              .map(
+                (k) => `
+                <div class="kind-row">
+                  <span class="mono">${escapeHtml(k.kind)} (${k.count})</span>
+                  <span class="num ${k.eur < 0 ? 'neg' : ''}">${formatEur(k.eur)}</span>
+                </div>
+              `
+              )
+              .join('')}
+          </div>
+        `
+        : '';
+    return coinList + kindList;
+  };
+
+  let sumBought = 0;
+  let sumSold = 0;
+  let sumFifo = 0;
+  let sumNet = 0;
+  let sumRew = 0;
+
+  const summaryRows =
+    yearData.currencySummaries.length === 0
+      ? `<tr><td colspan="8" class="muted center">Sin movimientos ni saldos en ${year}.</td></tr>`
+      : yearData.currencySummaries
+          .map((c) => {
+            sumBought += c.boughtEur;
+            sumSold += c.soldEur;
+            sumFifo += c.fifoCostEur;
+            sumNet += c.netGainLossEur;
+            sumRew += c.totalRewardsEur;
+
+            const netCls = c.netGainLossEur > 0.004 ? 'pos' : c.netGainLossEur < -0.004 ? 'neg' : 'muted';
+            const netSign = c.netGainLossEur > 0.004 ? '+' : '';
+            const rewSubs = [];
+            if (Math.abs(c.earnInterestEur) > 0.004) rewSubs.push(`0033: ${formatEur(c.earnInterestEur)}`);
+            if (Math.abs(c.generalRewardEur) > 0.004) rewSubs.push(`0304: ${formatEur(c.generalRewardEur)}`);
+
+            return `
+              <tr>
+                <td>
+                  <strong>${escapeHtml(c.currency)}</strong><br>
+                  <span class="sub num">Coste final: ${formatEur(c.closingCostBasisEur)}</span>
+                </td>
+                <td class="num right">${formatCrypto(c.openingBalance)}</td>
+                <td class="num right strong">${formatCrypto(c.closingBalance)}</td>
+                <td class="num right">${formatEur(c.boughtEur)}<br><span class="sub">${formatCrypto(c.boughtQty)} ${escapeHtml(c.currency)}</span></td>
+                <td class="num right">${formatEur(c.soldEur)}<br><span class="sub">${formatCrypto(c.soldQty)} ${escapeHtml(c.currency)}</span></td>
+                <td class="num right">${c.disposalCount > 0 ? formatEur(c.fifoCostEur) : '—'}</td>
+                <td class="num right strong ${netCls}">${c.disposalCount > 0 ? `${netSign}${formatEur(c.netGainLossEur)}` : '—'}</td>
+                <td class="num right">
+                  <span class="${c.totalRewardsEur > 0.004 ? 'pos strong' : 'muted'}">${Math.abs(c.totalRewardsEur) > 0.004 ? formatEur(c.totalRewardsEur) : '0,00 €'}</span>
+                  ${rewSubs.length > 0 ? `<br><span class="sub">${rewSubs.join(' · ')}</span>` : ''}
+                </td>
+              </tr>
+            `;
+          })
+          .join('');
+
+  const summaryFoot =
+    yearData.currencySummaries.length === 0
+      ? ''
+      : `
+        <tfoot>
+          <tr>
+            <td colspan="3">TOTAL EJERCICIO ${year}</td>
+            <td class="num right">${formatEur(sumBought)}</td>
+            <td class="num right">${formatEur(sumSold)}</td>
+            <td class="num right">${formatEur(sumFifo)}</td>
+            <td class="num right ${sumNet > 0.004 ? 'pos' : sumNet < -0.004 ? 'neg' : ''}">${sumNet > 0.004 ? '+' : ''}${formatEur(sumNet)}</td>
+            <td class="num right pos">${formatEur(sumRew)}</td>
+          </tr>
+        </tfoot>
+      `;
+
+  return `<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <title>Informe_Fiscal_CryptoCom_IRPF_${year}</title>
+  <style>
+    @page { size: A4; margin: 14mm; }
+    * {
+      box-sizing: border-box;
+      print-color-adjust: exact !important;
+      -webkit-print-color-adjust: exact !important;
+    }
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: #ffffff;
+      color: #111827;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, Helvetica, Arial, sans-serif;
+      font-size: 9pt;
+      line-height: 1.38;
+    }
+    .doc-header {
+      border-bottom: 2px solid #111827;
+      padding-bottom: 6px;
+      margin-bottom: 10px;
+    }
+    .doc-header h1 {
+      margin: 0 0 2px 0;
+      font-size: 14.5pt;
+      font-weight: 700;
+      color: #111827;
+    }
+    .doc-subtitle {
+      margin: 0 0 4px 0;
+      font-size: 10pt;
+      font-weight: 600;
+      color: #1f2937;
+    }
+    .doc-meta {
+      margin: 0;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 7.8pt;
+      color: #4b5563;
+    }
+    .section {
+      border: 1px solid #d1d5db;
+      border-radius: 6px;
+      margin-bottom: 10px;
+      background: #ffffff;
+    }
+    .section-head {
+      padding: 6px 10px;
+      border-bottom: 1px solid #d1d5db;
+      background: #f9fafb;
+      font-size: 10pt;
+      font-weight: 700;
+      color: #111827;
+    }
+    .section-body {
+      padding: 8px 10px;
+    }
+    .card {
+      border: 1px solid #d1d5db;
+      border-radius: 5px;
+      margin-bottom: 8px;
+      break-inside: avoid;
+      page-break-inside: avoid;
+    }
+    .card:last-child { margin-bottom: 0; }
+    .card-head {
+      padding: 6px 10px;
+      border-bottom: 1px solid #d1d5db;
+      font-size: 8.8pt;
+      font-weight: 600;
+    }
+    .card-head.ahorro { background: #f5f7ff; border-bottom-color: #c7d2fe; }
+    .card-head.general { background: #fffbeb; border-bottom-color: #fcd34d; }
+    .card-body { padding: 8px 10px; }
+    .badge {
+      display: inline-block;
+      padding: 1.5px 6px;
+      border-radius: 4px;
+      font-size: 7.5pt;
+      font-weight: 700;
+      margin-right: 4px;
+      vertical-align: middle;
+    }
+    .badge-ahorro { background: #eef2ff; color: #312e81; border: 1px solid #a5b4fc; }
+    .badge-general { background: #fef3c7; color: #78350f; border: 1px solid #f59e0b; }
+    .badge-box { background: #ffffff; color: #1f2937; border: 1px solid #cbd5e1; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+    .coin-tag {
+      display: inline-block;
+      padding: 1px 6px;
+      border-radius: 4px;
+      background: #eef2ff;
+      color: #312e81;
+      border: 1px solid #c7d2fe;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-weight: 700;
+      font-size: 8pt;
+    }
+    .two-col-table {
+      width: 100%;
+      border-collapse: separate;
+      border-spacing: 0;
+      table-layout: fixed;
+    }
+    .two-col-table > tbody > tr > td {
+      width: 50%;
+      vertical-align: top;
+      padding: 0;
+      border: 0;
+    }
+    .two-col-table > tbody > tr > td:first-child { padding-right: 5px; }
+    .two-col-table > tbody > tr > td:last-child { padding-left: 5px; }
+    .total-box {
+      display: table;
+      width: 100%;
+      border: 1px solid #d1d5db;
+      border-radius: 5px;
+      padding: 6px 9px;
+      margin: 6px 0 8px 0;
+      background: #f9fafb;
+    }
+    .total-box span { display: table-cell; vertical-align: middle; }
+    .total-box .total-val { text-align: right; font-size: 12pt; font-weight: 700; }
+    .ahorro-val { color: #312e81; }
+    .general-val { color: #78350f; }
+    .list-row {
+      display: table;
+      width: 100%;
+      border: 1px solid #e5e7eb;
+      border-radius: 4px;
+      padding: 4px 7px;
+      margin-bottom: 4px;
+      font-size: 8pt;
+    }
+    .list-row > span { display: table-cell; }
+    .list-row > span:last-child { text-align: right; }
+    .kind-block {
+      margin-top: 6px;
+      padding-top: 5px;
+      border-top: 1px solid #e5e7eb;
+    }
+    .kind-title {
+      font-size: 7pt;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: #6b7280;
+      font-weight: 700;
+      margin-bottom: 3px;
+    }
+    .kind-row {
+      display: table;
+      width: 100%;
+      font-size: 7.6pt;
+      color: #374151;
+      margin-bottom: 2px;
+    }
+    .kind-row > span { display: table-cell; }
+    .kind-row > span:last-child { text-align: right; }
+    table.data-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 8pt;
+    }
+    table.data-table thead { display: table-header-group; }
+    table.data-table tfoot { display: table-footer-group; }
+    table.data-table tr {
+      break-inside: avoid;
+      page-break-inside: avoid;
+    }
+    table.data-table th {
+      background: #f3f4f6;
+      color: #374151;
+      font-size: 7pt;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+      font-weight: 700;
+      padding: 5px 5px;
+      border-bottom: 1.5px solid #9ca3af;
+      text-align: left;
+    }
+    table.data-table td {
+      padding: 4px 5px;
+      border-bottom: 1px solid #e5e7eb;
+      vertical-align: top;
+    }
+    table.data-table tfoot td {
+      background: #f9fafb;
+      border-top: 1.5px solid #9ca3af;
+      border-bottom: 0;
+      font-weight: 700;
+      color: #111827;
+      padding: 6px 5px;
+    }
+    .num {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-variant-numeric: tabular-nums;
+    }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+    .right { text-align: right !important; }
+    .center { text-align: center !important; }
+    .strong { font-weight: 700; }
+    .pos { color: #047857; }
+    .neg { color: #be123c; }
+    .muted { color: #6b7280; }
+    .italic { font-style: italic; font-size: 8pt; margin: 4px 0 0 0; }
+    .sub { font-size: 7.2pt; color: #4b5563; font-weight: 400; }
+    .desc { margin: 0 0 5px 0; font-size: 7.8pt; color: #374151; }
+    .doc-footer {
+      margin-top: 10px;
+      padding-top: 8px;
+      border-top: 1px solid #d1d5db;
+      font-size: 7.6pt;
+      color: #4b5563;
+      line-height: 1.4;
+      break-inside: avoid;
+      page-break-inside: avoid;
+    }
+  </style>
+</head>
+<body>
+  <div class="doc-header">
+    <h1>Informe Fiscal de Criptomonedas · IRPF España</h1>
+    <p class="doc-subtitle">Ejercicio ${year} · Crypto.com Fiscal ES</p>
+    <p class="doc-meta">Fecha de generación: ${escapeHtml(generatedAt)} · Método: FIFO · Operaciones procesadas: ${escapeHtml(opsLabel)}</p>
+  </div>
+
+  <div class="section">
+    <div class="section-head">Resumen para Renta Web (AEAT) · Ejercicio ${year}</div>
+    <div class="section-body">
+      <div class="card">
+        <div class="card-head ahorro">
+          <span class="badge badge-ahorro">Base del Ahorro</span>
+          <span class="badge badge-box">Casillas 1800 / 1804 / 1806</span>
+          Ganancias y Pérdidas Patrimoniales por transmisión de monedas virtuales
+        </div>
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Casilla 1800 · Moneda</th>
+              <th class="right">Unidades / Op.</th>
+              <th class="right">Casilla 1804 · Transmisión</th>
+              <th class="right">Casilla 1806 · Adquisición FIFO</th>
+              <th class="right">Ganancia / Pérdida</th>
+            </tr>
+          </thead>
+          <tbody>${disposalsRows}</tbody>
+          ${disposalsFoot}
+        </table>
+      </div>
+
+      <table class="two-col-table">
+        <tbody>
+          <tr>
+            <td>
+              <div class="card">
+                <div class="card-head ahorro">
+                  <span class="badge badge-ahorro">Base del Ahorro</span>
+                  <span class="badge badge-box">Casilla 0033</span>
+                </div>
+                <div class="card-body">
+                  <p class="desc"><strong>Rendimientos del Capital Mobiliario</strong> (Staking / Crypto Earn). Fijan coste de adquisición FIFO en fecha de cobro.</p>
+                  <div class="total-box">
+                    <span class="sub">Total Casilla 0033</span>
+                    <span class="total-val num ahorro-val">${formatEur(rw.box0033TotalEur)}</span>
+                  </div>
+                  ${renderRewardItems(rw.box0033Items, rw.box0033ByKind, `Sin abonos de staking ni Crypto Earn en ${year}.`)}
+                </div>
+              </div>
+            </td>
+            <td>
+              <div class="card">
+                <div class="card-head general">
+                  <span class="badge badge-general">Base General</span>
+                  <span class="badge badge-box">Casilla 0304</span>
+                </div>
+                <div class="card-body">
+                  <p class="desc"><strong>Ganancias Patrimoniales sin transmisión</strong> (Cashback / Referidos / Airdrops). Fijan coste de adquisición FIFO.</p>
+                  <div class="total-box">
+                    <span class="sub">Total Casilla 0304</span>
+                    <span class="total-val num general-val">${formatEur(rw.box0304TotalEur)}</span>
+                  </div>
+                  ${renderRewardItems(rw.box0304Items, rw.box0304ByKind, `Sin cashback ni recompensas promocionales en ${year}.`)}
+                </div>
+              </div>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="section">
+    <div class="section-head">Resumen Desglosado por Moneda · Ejercicio ${year}</div>
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>Activo</th>
+          <th class="right">Saldo Inicial</th>
+          <th class="right">Saldo Final</th>
+          <th class="right">Comprado / Adq.</th>
+          <th class="right">Vendido / Perm.</th>
+          <th class="right">Coste FIFO</th>
+          <th class="right">Resultado Neto</th>
+          <th class="right">Rendimientos</th>
+        </tr>
+      </thead>
+      <tbody>${summaryRows}</tbody>
+      ${summaryFoot}
+    </table>
+  </div>
+
+  <div class="doc-footer">
+    <strong>Nota fiscal orientativa:</strong> En España, el criterio FIFO aplica de forma global por contribuyente para cada criptomoneda en el conjunto de todos sus exchanges y wallets (no solo Crypto.com). Este informe es meramente orientativo y no constituye asesoramiento fiscal oficial; verifica siempre la numeración vigente de casillas en Renta Web (AEAT).
+  </div>
+</body>
+</html>`;
+}
+
+/**
+ * Imprime el dosier fiscal limpio mediante un <iframe> oculto persistente.
+ * Evita que la página web activa se oculte o se quede en blanco en Safari/Chrome/Firefox
+ * y elimina interferencias de Tailwind CDN o Chart.js al generar el PDF.
+ */
+function printFiscalReportPdf() {
+  if (!state.analysis || !state.selectedYear) return;
+
+  const year = state.selectedYear;
+  const yearData = state.analysis.byYear[year];
+  if (!yearData) return;
+
+  const totalOps = state.analysis.totals.totalOperations;
+  const yearOps = state.analysis.operations.filter((op) => op.year === year).length;
+  const multiYear = state.analysis.years.length > 1;
+  const html = buildPrintablePdfHtml(yearData, year, totalOps, yearOps, multiYear);
+
+  let iframe = document.getElementById('pdf-print-frame');
+  if (!iframe) {
+    iframe = document.createElement('iframe');
+    iframe.id = 'pdf-print-frame';
+    iframe.setAttribute('aria-hidden', 'true');
+    iframe.style.position = 'fixed';
+    iframe.style.right = '0';
+    iframe.style.bottom = '0';
+    iframe.style.width = '0';
+    iframe.style.height = '0';
+    iframe.style.border = '0';
+    iframe.style.opacity = '0';
+    iframe.style.pointerEvents = 'none';
+    document.body.appendChild(iframe);
+  }
+
+  const iframeWin = iframe.contentWindow;
+  const iframeDoc = iframeWin?.document;
+  if (!iframeWin || !iframeDoc) {
+    updatePrintReportMetadata();
+    window.print();
+    return;
+  }
+
+  const previousTitle = document.title;
+  document.title = `Informe_Fiscal_CryptoCom_IRPF_${year}`;
+
+  iframeDoc.open();
+  iframeDoc.write(html);
+  iframeDoc.close();
+
+  const restoreTitle = () => {
+    document.title = previousTitle;
+  };
+  iframeWin.onafterprint = restoreTitle;
+
+  setTimeout(() => {
+    try {
+      iframeWin.focus();
+      iframeWin.print();
+    } catch (_) {
+      updatePrintReportMetadata();
+      window.print();
+    }
+    // Restaurar el título tras cerrar el diálogo (fallback por si onafterprint no dispara)
+    setTimeout(restoreTitle, 1500);
+  }, 80);
+}
+
   // Acciones de Renta Web: Copiar / Informe PDF / Descargar CSV / Descargar TXT
   const originalDocumentTitle = document.title;
-  let scrollBeforePrint = null;
-
   window.addEventListener('beforeprint', () => {
     updatePrintReportMetadata();
     if (state.selectedYear) {
@@ -1754,23 +2284,10 @@ function initEventListeners() {
   });
   window.addEventListener('afterprint', () => {
     document.title = originalDocumentTitle;
-    if (scrollBeforePrint !== null) {
-      window.scrollTo(0, scrollBeforePrint);
-      scrollBeforePrint = null;
-    }
   });
 
   if (dom.btnExportPdf) {
-    dom.btnExportPdf.addEventListener('click', () => {
-      if (!state.analysis || !state.selectedYear) return;
-      updatePrintReportMetadata();
-      document.title = `Informe_Fiscal_CryptoCom_IRPF_${state.selectedYear}`;
-      scrollBeforePrint = window.scrollY;
-      window.scrollTo(0, 0);
-      requestAnimationFrame(() => {
-        window.print();
-      });
-    });
+    dom.btnExportPdf.addEventListener('click', printFiscalReportPdf);
   }
 
   dom.btnCopyRenta.addEventListener('click', async () => {
