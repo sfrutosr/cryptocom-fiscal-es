@@ -1894,19 +1894,81 @@ function buildPrintablePdfHtml(yearData, year, totalOps, yearOps, multiYear) {
   <title>Informe_Fiscal_CryptoCom_IRPF_${year}</title>
   <style>
     @page { size: A4; margin: 14mm; }
-    * {
-      box-sizing: border-box;
-      print-color-adjust: exact !important;
-      -webkit-print-color-adjust: exact !important;
-    }
+    * { box-sizing: border-box; }
     html, body {
       margin: 0;
       padding: 0;
-      background: #ffffff;
+      background: #e2e8f0;
       color: #111827;
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, Helvetica, Arial, sans-serif;
       font-size: 9pt;
       line-height: 1.38;
+    }
+    .print-toolbar {
+      background: #0f172a;
+      color: #f8fafc;
+      padding: 10px 18px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      border-bottom: 1px solid #334155;
+      font-size: 13px;
+    }
+    .print-toolbar-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .btn-print-primary {
+      background: #0284c7;
+      color: #ffffff;
+      border: 1px solid #38bdf8;
+      border-radius: 8px;
+      padding: 7px 14px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .btn-print-primary:hover { background: #0369a1; }
+    .btn-print-secondary {
+      background: #1e293b;
+      color: #e2e8f0;
+      border: 1px solid #475569;
+      border-radius: 8px;
+      padding: 7px 12px;
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+    }
+    .btn-print-secondary:hover { background: #334155; }
+    .a4-sheet {
+      max-width: 210mm;
+      margin: 18px auto 28px auto;
+      padding: 14mm;
+      background: #ffffff;
+      box-shadow: 0 8px 30px rgba(15, 23, 42, 0.14);
+      border-radius: 6px;
+    }
+    .badge, .card-head, .coin-tag, .total-box, table.data-table th, table.data-table tfoot td {
+      print-color-adjust: exact;
+      -webkit-print-color-adjust: exact;
+    }
+    @media print {
+      html, body {
+        background: #ffffff !important;
+        margin: 0 !important;
+        padding: 0 !important;
+      }
+      .no-print { display: none !important; }
+      .a4-sheet {
+        max-width: none !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        box-shadow: none !important;
+        border-radius: 0 !important;
+      }
     }
     .doc-header {
       border-bottom: 2px solid #111827;
@@ -2110,6 +2172,17 @@ function buildPrintablePdfHtml(yearData, year, totalOps, yearOps, multiYear) {
   </style>
 </head>
 <body>
+  <div class="print-toolbar no-print">
+    <div>
+      <strong>Vista previa del Informe Fiscal A4</strong> · Ejercicio ${year}
+      <span style="color:#94a3b8;font-size:12px;margin-left:8px;">(Pulsa «Imprimir / Guardar PDF» o Cmd+P)</span>
+    </div>
+    <div class="print-toolbar-actions">
+      <button type="button" class="btn-print-primary" onclick="window.print()">Imprimir / Guardar PDF</button>
+      <button type="button" class="btn-print-secondary" onclick="window.close()">Cerrar</button>
+    </div>
+  </div>
+  <div class="a4-sheet">
   <div class="doc-header">
     <h1>Informe Fiscal de Criptomonedas · IRPF España</h1>
     <p class="doc-subtitle">Ejercicio ${year} · Crypto.com Fiscal ES</p>
@@ -2204,14 +2277,15 @@ function buildPrintablePdfHtml(yearData, year, totalOps, yearOps, multiYear) {
   <div class="doc-footer">
     <strong>Nota fiscal orientativa:</strong> En España, el criterio FIFO aplica de forma global por contribuyente para cada criptomoneda en el conjunto de todos sus exchanges y wallets (no solo Crypto.com). Este informe es meramente orientativo y no constituye asesoramiento fiscal oficial; verifica siempre la numeración vigente de casillas en Renta Web (AEAT).
   </div>
+  </div>
 </body>
 </html>`;
 }
 
 /**
- * Imprime el dosier fiscal limpio mediante un <iframe> oculto persistente.
- * Evita que la página web activa se oculte o se quede en blanco en Safari/Chrome/Firefox
- * y elimina interferencias de Tailwind CDN o Chart.js al generar el PDF.
+ * Abre el dosier fiscal limpio en una pestaña dedicada e independiente (100% client-side vía Blob URL).
+ * Al ejecutarse en su propia pestaña sin Tailwind CDN ni Chart.js, evita por completo que
+ * Safari/WebKit deje la web principal en blanco o vacíe el PDF al abrir el diálogo de impresión.
  */
 function printFiscalReportPdf() {
   if (!state.analysis || !state.selectedYear) return;
@@ -2225,66 +2299,27 @@ function printFiscalReportPdf() {
   const multiYear = state.analysis.years.length > 1;
   const html = buildPrintablePdfHtml(yearData, year, totalOps, yearOps, multiYear);
 
-  let iframe = document.getElementById('pdf-print-frame');
-  if (!iframe) {
-    iframe = document.createElement('iframe');
-    iframe.id = 'pdf-print-frame';
-    iframe.setAttribute('aria-hidden', 'true');
-    iframe.style.position = 'fixed';
-    iframe.style.right = '0';
-    iframe.style.bottom = '0';
-    iframe.style.width = '0';
-    iframe.style.height = '0';
-    iframe.style.border = '0';
-    iframe.style.opacity = '0';
-    iframe.style.pointerEvents = 'none';
-    document.body.appendChild(iframe);
-  }
+  const blob = new Blob([html], { type: 'text/html;charset=utf-8' });
+  const blobUrl = URL.createObjectURL(blob);
+  const reportWin = window.open(blobUrl, '_blank');
 
-  const iframeWin = iframe.contentWindow;
-  const iframeDoc = iframeWin?.document;
-  if (!iframeWin || !iframeDoc) {
-    updatePrintReportMetadata();
-    window.print();
+  if (!reportWin) {
+    URL.revokeObjectURL(blobUrl);
+    showToast(
+      'Tu navegador bloqueó la pestaña del Informe PDF. Permite ventanas emergentes para este sitio y vuelve a intentarlo.',
+      'warning'
+    );
     return;
   }
 
-  const previousTitle = document.title;
-  document.title = `Informe_Fiscal_CryptoCom_IRPF_${year}`;
-
-  iframeDoc.open();
-  iframeDoc.write(html);
-  iframeDoc.close();
-
-  const restoreTitle = () => {
-    document.title = previousTitle;
-  };
-  iframeWin.onafterprint = restoreTitle;
-
+  // Liberar el objeto en memoria pasados 5 minutos
   setTimeout(() => {
-    try {
-      iframeWin.focus();
-      iframeWin.print();
-    } catch (_) {
-      updatePrintReportMetadata();
-      window.print();
-    }
-    // Restaurar el título tras cerrar el diálogo (fallback por si onafterprint no dispara)
-    setTimeout(restoreTitle, 1500);
-  }, 80);
+    URL.revokeObjectURL(blobUrl);
+  }, 300000);
 }
 
   // Acciones de Renta Web: Copiar / Informe PDF / Descargar CSV / Descargar TXT
-  const originalDocumentTitle = document.title;
-  window.addEventListener('beforeprint', () => {
-    updatePrintReportMetadata();
-    if (state.selectedYear) {
-      document.title = `Informe_Fiscal_CryptoCom_IRPF_${state.selectedYear}`;
-    }
-  });
-  window.addEventListener('afterprint', () => {
-    document.title = originalDocumentTitle;
-  });
+  window.addEventListener('beforeprint', updatePrintReportMetadata);
 
   if (dom.btnExportPdf) {
     dom.btnExportPdf.addEventListener('click', printFiscalReportPdf);
