@@ -432,6 +432,8 @@
         -webkit-print-color-adjust: exact !important;
         box-shadow: none !important;
         text-shadow: none !important;
+        transition: none !important;
+        animation: none !important;
       }
 
       html,
@@ -441,12 +443,17 @@
       html.dark body,
       html:not(.dark) body {
         display: block !important;
+        position: static !important;
+        width: 100% !important;
+        height: auto !important;
+        min-height: 0 !important;
+        max-height: none !important;
+        overflow: visible !important;
         background: #ffffff !important;
         background-color: #ffffff !important;
         color: #111827 !important;
         margin: 0 !important;
         padding: 0 !important;
-        min-height: auto !important;
         font-size: 9.5pt !important;
         line-height: 1.35 !important;
       }
@@ -460,14 +467,22 @@
       }
 
       main {
+        display: block !important;
+        flex: none !important;
+        position: static !important;
         max-width: none !important;
         width: 100% !important;
+        height: auto !important;
+        overflow: visible !important;
         margin: 0 !important;
         padding: 0 !important;
       }
 
       #dashboard-view {
         display: block !important;
+        position: static !important;
+        height: auto !important;
+        overflow: visible !important;
       }
       #dashboard-view.hidden {
         display: none !important;
@@ -685,11 +700,20 @@
         display: none !important;
       }
 
-      /* Mantener Casilla 0033 y Casilla 0304 en 2 columnas compactas en A4 */
+      /* Evitar display:grid y flex-col en impresión (evita páginas en blanco en Safari/WebKit) */
       .print-two-cols {
-        display: grid !important;
-        grid-template-columns: 1fr 1fr !important;
-        gap: 10px !important;
+        display: block !important;
+      }
+      .print-two-cols > .print-avoid-break {
+        display: block !important;
+        margin-bottom: 10px !important;
+      }
+      .print-two-cols > .print-avoid-break:last-child {
+        margin-bottom: 0 !important;
+      }
+      #renta-web-section .flex-col,
+      #currency-summary-section .flex-col {
+        display: block !important;
       }
 
       /* Nota fiscal breve al pie del dosier */
@@ -824,8 +848,11 @@
     <!-- =====================================================================
          VISTA 1: PANTALLA DE CARGA CSV (LANDING)
          ===================================================================== -->
-    <section id="upload-view" class="no-print max-w-4xl mx-auto py-4 sm:py-10 space-y-8">
-      <div class="text-center space-y-3">
+    <section id="upload-view" class="max-w-4xl mx-auto py-4 sm:py-10 space-y-8">
+      <div class="print-only rounded-lg border border-slate-300 p-4 text-sm text-slate-800">
+        <strong>Crypto.com Fiscal ES · Informe Fiscal en PDF:</strong> Carga primero uno o varios archivos CSV de Crypto.com (o el extracto de ejemplo) y pulsa el botón <strong>«Informe PDF»</strong> para generar el dosier fiscal.
+      </div>
+      <div class="no-print text-center space-y-3">
         <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-medium bg-sky-500/10 text-sky-300 border border-sky-500/25">
           <span>Sin servidor · Sin envío de datos · Código 100% client-side</span>
         </div>
@@ -838,7 +865,7 @@
       </div>
 
       <!-- Zona Drag & Drop (accesible por clic y teclado: Enter / Espacio) -->
-      <div class="space-y-3">
+      <div class="no-print space-y-3">
         <div
           id="drop-zone"
           role="button"
@@ -908,7 +935,7 @@
       </div>
 
       <!-- Botón de datos de prueba -->
-      <div class="flex flex-col sm:flex-row items-center justify-center gap-3">
+      <div class="no-print flex flex-col sm:flex-row items-center justify-center gap-3">
         <button
           id="btn-load-demo"
           type="button"
@@ -923,7 +950,7 @@
       </div>
 
       <!-- Garantías clave -->
-      <div class="grid grid-cols-1 md:grid-cols-3 gap-4 pt-2">
+      <div class="no-print grid grid-cols-1 md:grid-cols-3 gap-4 pt-2">
         <div class="rounded-xl bg-surface-900 border border-slate-800 p-5 space-y-2">
           <div class="text-emerald-400 text-xs font-semibold uppercase tracking-wider">Privacidad Estricta</div>
           <h3 class="text-sm font-semibold text-white">Cero servidores, cero persistencia</h3>
@@ -954,7 +981,7 @@
     <div id="dashboard-view" class="hidden space-y-6">
 
       <!-- Cabecera exclusiva para impresión / Informe Fiscal en PDF -->
-      <header id="print-report-header" class="print-only" aria-hidden="true">
+      <div id="print-report-header" class="print-only">
         <h1>Informe Fiscal de Criptomonedas · IRPF España</h1>
         <p class="print-subtitle">
           Ejercicio <span id="print-year">—</span> · Crypto.com Fiscal ES
@@ -962,7 +989,7 @@
         <p class="print-meta">
           Fecha de generación: <span id="print-generated-at">—</span> · Método: FIFO · Operaciones procesadas: <span id="print-ops-count">0</span>
         </p>
-      </header>
+      </div>
 
       <!-- Barra de contexto: Selector de Año Fiscal + Opciones -->
       <section class="no-print rounded-2xl bg-surface-900 border border-slate-800 p-4 sm:p-5 space-y-3.5">
@@ -1420,9 +1447,9 @@
       </section>
 
       <!-- Nota fiscal breve exclusiva del pie del Informe PDF -->
-      <aside id="print-report-footer" class="print-only" aria-hidden="true">
+      <div id="print-report-footer" class="print-only">
         <strong>Nota fiscal orientativa:</strong> En España, el criterio FIFO aplica de forma global por contribuyente para cada criptomoneda en el conjunto de todos sus exchanges y wallets (no solo Crypto.com). Este documento es meramente orientativo y no constituye asesoramiento fiscal oficial; verifica siempre la numeración vigente de casillas en Renta Web (AEAT).
-      </aside>
+      </div>
     </div>
   </main>
 
@@ -1544,6 +1571,6 @@
   </script>
 
   <!-- Lógica principal ES6 Module -->
-  <script type="module" src="./app.js?v=20261218"></script>
+  <script type="module" src="./app.js?v=20261218b"></script>
 </body>
 </html>

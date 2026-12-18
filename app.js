@@ -1744,6 +1744,8 @@ function initEventListeners() {
 
   // Acciones de Renta Web: Copiar / Informe PDF / Descargar CSV / Descargar TXT
   const originalDocumentTitle = document.title;
+  let scrollBeforePrint = null;
+
   window.addEventListener('beforeprint', () => {
     updatePrintReportMetadata();
     if (state.selectedYear) {
@@ -1752,6 +1754,10 @@ function initEventListeners() {
   });
   window.addEventListener('afterprint', () => {
     document.title = originalDocumentTitle;
+    if (scrollBeforePrint !== null) {
+      window.scrollTo(0, scrollBeforePrint);
+      scrollBeforePrint = null;
+    }
   });
 
   if (dom.btnExportPdf) {
@@ -1759,7 +1765,11 @@ function initEventListeners() {
       if (!state.analysis || !state.selectedYear) return;
       updatePrintReportMetadata();
       document.title = `Informe_Fiscal_CryptoCom_IRPF_${state.selectedYear}`;
-      window.print();
+      scrollBeforePrint = window.scrollY;
+      window.scrollTo(0, 0);
+      requestAnimationFrame(() => {
+        window.print();
+      });
     });
   }
 
