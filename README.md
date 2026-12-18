@@ -1,11 +1,11 @@
 # Crypto.com Fiscal ES · Analizador FIFO y Guía Renta Web (IRPF España)
 
-[![Abrir Web](https://img.shields.io/badge/Abrir_App_en_Vivo-GitHub_Pages-0ea5e9?style=for-the-badge)](https://sfrutosr.github.io/cryptocom-fiscal-es/)
+[![Abrir Web](https://img.shields.io/badge/Abrir_App_en_Vivo-sergiofrutos.es-0ea5e9?style=for-the-badge)](https://sergiofrutos.es/cryptocom-fiscal-es/)
 [![Privacidad](https://img.shields.io/badge/Privacidad-100%25_Local_(RAM)-10b981?style=for-the-badge)](#privacidad-y-seguridad)
 [![Licencia](https://img.shields.io/badge/Licencia-GPL--3.0-6366f1?style=for-the-badge)](./LICENSE)
 
 **👉 Usa la herramienta directamente aquí (gratis y sin registro):**  
-### [https://sfrutosr.github.io/cryptocom-fiscal-es/](https://sfrutosr.github.io/cryptocom-fiscal-es/)
+### [https://sergiofrutos.es/cryptocom-fiscal-es/](https://sergiofrutos.es/cryptocom-fiscal-es/)
 
 Aplicación web **100% estática (client-side)** para analizar uno o varios extractos CSV exportados desde la app de **Crypto.com**, calcular saldos y plusvalías/minusvalías bajo el criterio **FIFO** y obtener el resumen exacto de casillas para el borrador de **Renta Web (IRPF España - AEAT)**.
 
